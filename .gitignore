@@ -1,0 +1,8 @@
+node_modules/
+dist/
+shots/
+cad/out/
+cad/__pycache__/
+pi*.log
+release/
+refs/

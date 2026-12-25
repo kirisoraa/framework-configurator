@@ -1,0 +1,12 @@
+# Credits
+
+- Laptop 13 CAD: Framework Computer Inc, CC BY 4.0. This project converts and modifies the model. It adds key labels, internal parts and materials.
+- Laptop 16 CAD: Framework Computer Inc, CC BY 4.0. This project converts and modifies the models for the Expansion Bay Shell and Graphics Module. It adds a one-piece touchpad, LED matrix, key labels, port interiors, internal parts and materials.
+- Framework logo and wordmark: Framework Computer Inc. The models show these marks as product details.
+- three.js: MIT license.
+- Inter and Open Sans: SIL Open Font License 1.1. These fonts come from Fontsource.
+- three-gpu-pathtracer and three-mesh-bvh: MIT license, Garrett Johnson.
+- Field environment: Dreifaltigkeitsberg HDRI by Andreas Mischok, CC0, from Poly Haven.
+- Field table: Wood Planks by Amal Kumar, CC0, from Poly Haven.
+- The Studio and Night lights, surface maps and screen image are generated in code.
+- Reference photos were used to estimate colors. The website does not include these photos.
