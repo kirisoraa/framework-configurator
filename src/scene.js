@@ -54,8 +54,14 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
   function setLid(deg, now) { lidTo = deg; if (now || reduced()) { lidDeg = deg; poseLid(); } dirty = true; }
   function poseLid() { L.pose(lidDeg); stale(); }
   const outdoors = () => st?.light === 'field' && !!field_;
-  function view(name, now) {
-    const [d, t, dist] = (outdoors() ? L.fieldViews : L.views)[name === 'front' && lidTo < 20 ? 'closed' : name], a = camera.aspect, k = Math.max(1, 1.3 / a), to = new THREE.Vector3(...t), pos = new THREE.Vector3(...d).normalize().multiplyScalar(dist * k).add(to);
+  /** Whether a part faces the camera. left: for cards, the side they are on. */
+  function sees(part, left) {
+    if (!L) return true; if (outdoors() && st.view === 'underside') return part === 'bottom'; if (part === 'bottom') return camera.position.y < -40;
+    const lid = L.lidIn; lid.updateWorldMatrix(true, false); const at = lid.localToWorld(new THREE.Vector3(0, 0, 110)), out = new THREE.Vector3(0, 1, 0).transformDirection(lid.matrixWorld), k = camera.position.clone().sub(at).normalize().dot(out);
+    if (part === 'top') return k > .2; if (camera.position.y < 10) return false; if (part === 'cards') return left === undefined || (camera.position.x < -60) === left && Math.abs(camera.position.x) > 60; return lidTo >= 20 && k < -.1;
+  }
+  function view(name, now, mirror) {
+    let [d, t, dist] = (outdoors() ? L.fieldViews : L.views)[name === 'front' && lidTo < 20 ? 'closed' : name]; if (mirror !== undefined && d[0] < 0 !== mirror) { d = [-d[0], d[1], d[2]]; t = [-t[0], t[1], t[2]]; } const a = camera.aspect, k = Math.max(1, 1.3 / a), to = new THREE.Vector3(...t), pos = new THREE.Vector3(...d).normalize().multiplyScalar(dist * k).add(to);
     controls.maxDistance = 1500 * k;
     if (now || reduced()) { tween = null; camera.position.copy(pos); controls.target.copy(to); controls.update(); }
     else { const s0 = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)), s1 = new THREE.Spherical().setFromVector3(pos.clone().sub(to)); let dt = s1.theta - s0.theta; dt = Math.atan2(Math.sin(dt), Math.cos(dt)); tween = { t: 0, s0, s1, dt, a: controls.target.clone(), b: to }; }
@@ -91,7 +97,7 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
   function resize() { const r = canvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return; const first = camera.aspect === 1; renderer.setSize(r.width, r.height, false); const old = camera.aspect; camera.aspect = r.width / r.height; innerWidth > 860 ? camera.setViewOffset(r.width, r.height, 0, 26, r.width, r.height) : camera.clearViewOffset(); camera.updateProjectionMatrix(); if (st && !first && Math.abs(old - camera.aspect) > .15) view(st.view, true); field_?.resize(); dirty = true; }
   new ResizeObserver(resize).observe(canvas.parentElement); resize();
   return {
-    apply, view, setLid, draw, get field() { return field_; },
+    apply, view, sees, setLid, draw, get field() { return field_; },
     basePoint(x, y, z) { L.base.updateWorldMatrix(true, false); camera.updateMatrixWorld(); const q = L.base.localToWorld(new THREE.Vector3(x, y, z)).project(camera); return [(q.x + 1) / 2 * canvas.width, (1 - q.y) / 2 * canvas.height]; },
     markMask: () => L.markMask(), mark(on) { L.mark(on); dirty = true; },
     lidPoint(x, y, z) { L.lidIn.updateWorldMatrix(true, false); camera.updateMatrixWorld(); const q = L.lidIn.localToWorld(new THREE.Vector3(x, y, z)).project(camera); return [(q.x + 1) / 2 * canvas.width, (1 - q.y) / 2 * canvas.height]; },
