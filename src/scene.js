@@ -7,10 +7,11 @@ import { laptop12 } from './laptop12.js';
 import { laptop13 } from './laptop13.js';
 import { laptop16 } from './laptop16.js';
 
+// glass: what only a glossy screen shows, how bright its sky is and a window of four panes behind the viewer, so the glass has something to reflect
 // sky: top, horizon, bottom. boxes: [x, y, z, width, height, intensity, color], always facing the origin
 const MOODS = {
-  studio: { bg: '#f3f3f1', sky: ['#d2d1cf', '#6f6b68', '#c6c4c2'], sk: 1, boxes: [[0, 9, 1.5, 9, 7, 1.55, '#ffffff'], [-9, 4, 4, 4, 7, 2.8, '#fffaf3'], [9, 3, 1, 2.5, 7, 2.4, '#f6f8ff'], [-6, 6.2, -6, 7, 3, 1.05, '#fffdf9'], [7, 2, -8, 5, 4, .24, '#e8ddd0'], [0, 1.5, 10, 3, 2, .8, '#ffffff']], sun: ['#ffffff', 1.9, [-190, 420, 210]], shadow: .3, screen: .95 },
-  night: { bg: '#0d1014', sky: ['#4a4e55', '#43474d', '#4a4e55'], sk: 1, boxes: [[-8, 7, -6, 5, 2.5, .6, '#aebace'], [8, 6, -5, 2, 5, .4, '#aebace'], [3, 5, 9, 6, 3, .22, '#b9c2d0']], sun: ['#c3d2f2', .85, [-240, 330, 260]], shadow: .5, screen: .7 },
+  studio: { bg: '#f3f3f1', sky: ['#d2d1cf', '#6f6b68', '#c6c4c2'], sk: 1, boxes: [[0, 9, 1.5, 9, 7, 1.55, '#ffffff'], [-9, 4, 4, 4, 7, 2.8, '#fffaf3'], [9, 3, 1, 2.5, 7, 2.4, '#f6f8ff'], [-6, 6.2, -6, 7, 3, 1.05, '#fffdf9'], [7, 2, -8, 5, 4, .24, '#e8ddd0'], [0, 1.5, 10, 3, 2, .8, '#ffffff']], sun: ['#ffffff', 1.9, [-190, 420, 210]], shadow: .3, screen: .95, glass: [.3, [-5.2, 4.6, 6.4, 4.6, 5.4, .62, '#fbfdff']] },
+  night: { bg: '#0d1014', sky: ['#4a4e55', '#43474d', '#4a4e55'], sk: 1, boxes: [[-8, 7, -6, 5, 2.5, .6, '#aebace'], [8, 6, -5, 2, 5, .4, '#aebace'], [3, 5, 9, 6, 3, .22, '#b9c2d0']], sun: ['#c3d2f2', .85, [-240, 330, 260]], shadow: .5, screen: .7, glass: [.5, [-5.2, 4.6, 6.4, 4.6, 5.4, .4, '#a9bcdc']] },
 };
 export async function createScene(canvas, reduced, onStatus = () => {}, onFail = () => {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -19,12 +20,13 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 20, 6000), controls = new OrbitControls(camera, canvas);
   Object.assign(controls, { enableDamping: true, dampingFactor: .08, minDistance: 170, maxDistance: 1500, enablePan: false, maxPolarAngle: Math.PI * .97 });
   const pmrem = new THREE.PMREMGenerator(renderer), envs = {};
-  function env(k) {
-    if (envs[k]) return envs[k];
-    const m = MOODS[k], s = new THREE.Scene(), [a, b, c] = m.sky.map(x => new THREE.Color(x).multiplyScalar(m.sk));
+  function env(k, sharp = false) {
+    const id = k + sharp; if (envs[id]) return envs[id];
+    const m = MOODS[k], s = new THREE.Scene(), [a, b, c] = m.sky.map(x => new THREE.Color(x).multiplyScalar(sharp ? m.glass[0] : m.sk));
     s.add(new THREE.Mesh(new THREE.SphereGeometry(30, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { a: { value: a }, b: { value: b }, c: { value: c } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 a,b,c;varying vec3 d;void main(){float y=normalize(d).y;gl_FragColor=vec4(y>0.?mix(b,a,smoothstep(0.,.8,y)):mix(b,c,smoothstep(0.,.5,-y)),1.);}' })));
     for (const [x, y, z, w, h, i, col] of m.boxes) { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(i), side: THREE.DoubleSide })); q.position.set(x, y, z); q.lookAt(0, 0, 0); s.add(q); }
-    return envs[k] = pmrem.fromScene(s, .03, .1, 100).texture;
+    if (sharp) { const [x, y, z, w, h, i, col] = m.glass[1], q = new THREE.Group(), pane = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(i), side: THREE.DoubleSide }); for (const a of [-1, 1]) for (const b of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(w / 2 - .12, h / 2 - .12), pane); o.position.set(a * w / 4, b * h / 4, 0); q.add(o); } q.position.set(x, y, z); q.lookAt(0, 0, 0); s.add(q); }
+    return envs[id] = pmrem.fromScene(s, sharp ? 0 : .03, .1, 100, sharp ? { size: 1024 } : {}).texture;
   }
   const aniso = renderer.capabilities.getMaxAnisotropy(), tex = (c, srgb = true) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
   await Promise.all([document.fonts.load('400 20px "Open Sans"'), document.fonts.ready]);
@@ -46,7 +48,7 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
   }
   function show(s) {
     const old = st, mood = MOODS[s.light]; st = s; L.apply(s, mood);
-    if (!old || old.light !== s.light) { scene.background = new THREE.Color(mood.bg); scene.environment = env(s.light); L.amb.value = { studio: 1, night: .3 }[s.light]; sun.color.set(mood.sun[0]); sun.intensity = mood.sun[1]; sun.position.set(...mood.sun[2]); contact.strength(mood.shadow); renderer.shadowMap.needsUpdate = true; }
+    if (!old || old.light !== s.light) { scene.background = new THREE.Color(mood.bg); scene.environment = env(s.light); L.room?.(env(s.light, true)); L.amb.value = { studio: 1, night: .3 }[s.light]; sun.color.set(mood.sun[0]); sun.intensity = mood.sun[1]; sun.position.set(...mood.sun[2]); contact.strength(mood.shadow); renderer.shadowMap.needsUpdate = true; }
     if (!old || old.keyboard !== s.keyboard) renderer.shadowMap.needsUpdate = true;
     if (!old || L.kit.layout(old) !== L.kit.layout(s)) stale();
     const deg = L.angle?.(s) ?? s.lid; if (!old) setLid(deg, true); else if (deg !== lidTo || old.fold !== s.fold) { const was = lidTo < 20; setLid(deg); if (s.view === 'front' && (was !== lidTo < 20 || old.fold !== s.fold)) view('front'); }
@@ -86,7 +88,7 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
     const below = camera.position.y < 0; scene.environmentRotation.x = below ? Math.PI : 0; scene.environmentIntensity = below ? .88 : 1; // move the softboxes below the laptop for the underside
     if (L.fill) { fill.target.position.copy(controls.target); fill.position.copy(camera.position); const away = 1 - Math.max(0, camera.position.clone().sub(controls.target).normalize().dot(sun.position.clone().sub(sun.target.position).normalize())); fill.intensity = L.fill[st.light] * THREE.MathUtils.smoothstep(away, .15, .9) * (camera.position.y < 0 ? .6 : 1); } else fill.intensity = 0;
     if (contact.stale) { contact.update(); }
-    renderer.render(scene, camera); dirty = false;
+    L.before?.(renderer, scene, camera); renderer.render(scene, camera); dirty = false;
   };
   let last = 0;
   function loop(now) {

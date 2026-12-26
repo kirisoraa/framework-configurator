@@ -9,7 +9,7 @@ const asset = (id, data) => `<script type="text/plain" id="asset:${id}">${Buffer
 // The Laptop 13 comes before the program. The other laptops and the Realistic files come after it, so the page can start while they are still being read.
 const swap = (s, a, b) => { if (!s.includes(a)) throw new Error(`index.html changed: ${a}`); return s.replace(a, () => b); };
 let html = fs.readFileSync('src/index.html', 'utf8'); html = swap(html, '<html lang="en">', '<html lang="en" data-standalone>'); html = swap(html, '<link rel="stylesheet" href="./main.css">', `<style>${css}</style>`);
-html = swap(html, '<script type="module" src="./main.js"></script>', `${file('model/laptop.glb')}<script>${js}</script>\n${file('model/laptop12.glb')}${file('model/laptop16.glb')}${asset('bvh-worker', worker.outputFiles[0].contents)}${fs.readdirSync('public/desk').sort().map(f => file(`desk/${f}`)).join('')}`);
+html = swap(html, '<script type="module" src="./main.js"></script>', `${file('model/cards.glb')}${file('model/laptop.glb')}<script>${js}</script>\n${file('model/laptop12.glb')}${file('model/laptop16.glb')}${asset('bvh-worker', worker.outputFiles[0].contents)}${fs.readdirSync('public/desk').sort().map(f => file(`desk/${f}`)).join('')}`);
 fs.writeFileSync(`${dir}/Open me.html`, html); fs.copyFileSync('CREDITS.md', `${dir}/CREDITS.md`);
 fs.writeFileSync(`${dir}/READ ME.txt`, `LAPTOP COLOR PREVIEW
 

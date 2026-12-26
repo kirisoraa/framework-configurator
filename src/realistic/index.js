@@ -49,7 +49,7 @@ export async function createRealistic(kit, onStatus) {
   const I = { steel: m('#eeece7', .3, 1), dull: m('#8b8c8c', .42, 1), magnet: m('#f4f3f0', .2, 1), tray: m('#8b8d8f', .6), tape: m('#4b4d50', .42), tape2: m('#606368', .3), foam: m('#0c0d0e', .95), pcb: m('#16241c', .45), chip: m('#101112', .4), gold: m('#d0a050', .28, 1), tan: m('#a08a6c', .5), ribbon: m('#a8692c', .35), pad: m('#8f8878', .35, .8), back: m('#141516', .7) };
   // --- geometry from the studio model
   const groups = { base: new Map(), lid: new Map(), caps: new Map() }, put = (g, s, geo) => { const q = groups[g]; q.has(s) ? q.get(s).push(geo) : q.set(s, [geo]); }, other = new Map();
-  const named = { lid_cover: 'cover', lid_logo: 'logo', lid_bezel: 'bezel', lid_switch_mic: 'bezel', lid_switch_cam: 'bezel', lid_switch_mic_mark: 'relief', lid_switch_cam_mark: 'relief', lid_brk_mic: 'brk', lid_brk_cam: 'brk', base_deck: 'deck', base_touchpad: 'pad', base_power: 'power', base_bottom: 'bottom', base_release_l: 'bottom', base_release_r: 'bottom', base_power_ring: 'ring', card_1: 'card1', card_2: 'card2', card_3: 'card3', card_4: 'card4' };
+  const named = { lid_cover: 'cover', lid_logo: 'logo', lid_bezel: 'bezel', lid_switch_mic: 'bezel', lid_switch_cam: 'bezel', lid_switch_mic_mark: 'relief', lid_switch_cam_mark: 'relief', lid_brk_mic: 'brk', lid_brk_cam: 'brk', base_deck: 'deck', base_touchpad: 'pad', base_power: 'power', base_bottom: 'bottom', base_release_l: 'bottom', base_release_r: 'bottom', base_power_ring: 'ring', ...Object.fromEntries([1, 2, 3, 4].flatMap(i => [[`card_${i}`, `card${i}`], [`card_${i}_port`, `card${i}`]])) };
   const convert = o => { if (!other.has(o)) other.set(o, Object.assign(m('#fff', .5), { color: o.color.clone().multiplyScalar(o === kit.rubber ? .45 : 1), roughness: Math.max(.12, o.roughness), metalness: o.metalness, clearcoat: o.clearcoat || 0 })); return other.get(o); };
   const rect = (x0, x1, z0, z1, y, u, dir) => { const s = dir; return make([x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1], Array(4).fill([0, s, 0]).flat(), u.flat(), Array(4).fill([1, 0, 0, 1]).flat(), s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]); };
   base.parent.updateMatrixWorld(true); const own = wide && (kit.id === '12' ? parts12 : parts16)(kit, { slot, mat, grain, canvasTex, put, rect, size, peb, convert, paint, solid: new THREE.MeshStandardMaterial({ color: '#0c0d0e', roughness: .8 }) }), rel = new THREE.Matrix4();
@@ -57,7 +57,7 @@ export async function createRealistic(kit, onStatus) {
     const inv = root.matrixWorld.clone().invert(), away = o => kit.skip.has(o) || kit.groups && Object.values(kit.groups).includes(o) && !o.visible;
     root.traverse(o => {
       if (!o.isMesh || o.name === 'lid_panel' || o.name === 'lid_hinge_cap' || o.name === 'shell_cap' || o.name === 'gpu_top') return; for (let q = o; q; q = q.parent) if (away(q)) return;
-      rel.multiplyMatrices(inv, o.matrixWorld); if (kit.cardIn.some(c => c === o.parent)) rel.premultiply(new THREE.Matrix4().makeTranslation(0, 1.05, 0));
+      rel.multiplyMatrices(inv, o.matrixWorld);
       const s = wide ? own.slotOf(o) : o.name.startsWith('key_') ? (() => { const id = o.name.slice(4); return ACCENT2.has(id) ? 'key2' : ACCENT.has(id) ? 'key1' : 'key'; })() : named[o.name] || (o.material === kit.screwM ? 'screw' : null); put(g, s ? slot[s] : convert(o.material), boxUV(o.geometry, rel));
     });
   }

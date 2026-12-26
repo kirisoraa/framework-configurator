@@ -4,7 +4,6 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { bytes } from './assets.js';
-import { std } from './materials.js';
 /** Meshes by name, and the keys of every keyboard as { r, c, id, mesh, x0, x1, z0, z1 }. */
 export async function loadModel(file, material, prefixes = ['key']) {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await bytes(file), '');
@@ -23,11 +22,3 @@ export const box = (parent, x, y, z, w, h, d, m, r = 0) => { const q = new THREE
 export const cyl = (parent, x, y, z, r, h, m) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), m); q.position.set(x, y, z); parent.add(q); return q; };
 /** Same small random sequence for every load, so loose parts always land in the same places. */
 export const sequence = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
-/** What shows through a translucent expansion card: board, plug, port and small parts. b: box of the card, y: height of the board. */
-export function cardParts(parent, b, y, rnd, { pcb, steel, dkSteel, black, gold }) {
-  const g = new THREE.Group(), x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2, o = Math.sign(x); parent.add(g);
-  box(g, x - o * 1, y, z, 23, .7, 17, pcb, .2); box(g, x + o * 9.6, y - .15, z, 8, 1.6, 8.4, steel, .4); box(g, x - o * 11.5, y - .1, z, 5, 1.2, 8, steel, .4); box(g, x - o * 1, y + 2.6, z, 27, .5, 27, std('#8f9291', .7));
-  for (const s of [-1, 1]) { box(g, x, y + .6, z + s * 11.5, 24, 1, 1, dkSteel, .2); cyl(g, x + o * 8, y - .1, z + s * 7, 1.1, .8, steel); cyl(g, x - o * 12, y - .1, z + s * 10, 1.4, .8, steel); }
-  for (let k = 0; k < 16; k++) box(g, x + (rnd() - .55) * 17, y - .5, z + (rnd() - .5) * 13, .7 + rnd() * 3, .5, .7 + rnd() * 2.4, [black, black, gold, dkSteel][rnd() * 4 | 0]);
-  return g;
-}

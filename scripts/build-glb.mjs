@@ -1,11 +1,11 @@
-// cad/out/parts.{json,bin} -> public/model/laptop.glb, or with MODEL=12 or 16: cad/out/16 -> public/model/laptop16.glb
+// cad/out/parts.{json,bin} -> public/model/laptop.glb, or with MODEL=12 or 16: cad/out/16 -> public/model/laptop16.glb. MODEL=cards: the expansion cards of all laptops -> public/model/cards.glb
 import fs from 'node:fs';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { weld, meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { ShapeUtils, Vector2 } from 'three';
-const MODEL = process.env.MODEL || '13', dir = MODEL === '13' ? 'cad/out' : `cad/out/${MODEL}`, out = `public/model/laptop${MODEL === '13' ? '' : MODEL}.glb`;
+const MODEL = process.env.MODEL || '13', dir = MODEL === '13' ? 'cad/out' : `cad/out/${MODEL === 'cards' ? 16 : MODEL}`, out = MODEL === 'cards' ? 'public/model/cards.glb' : `public/model/laptop${MODEL === '13' ? '' : MODEL}.glb`;
 const meta = JSON.parse(fs.readFileSync(`${dir}/parts.json`)), bin = fs.readFileSync(`${dir}/parts.bin`);
 const ab = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length);
 const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene('laptop');
@@ -30,13 +30,28 @@ function keyboard(prefix, keys, row, count) {
 }
 // recessed icon, plus the side walls of the two grip ridges
 const switchMark = f => (f.b[3] > .49 && f.b[3] < .51) || (f.b[2] < .01 && f.b[3] > .29) ? '_mark' : '';
-({ 12: laptop12, 13: laptop13, 16: laptop16 })[MODEL]();
+({ 12: laptop12, 13: laptop13, 16: laptop16, cards })[MODEL]();
+
+/** The cards are the same product in every laptop. The CAD of the Laptop 16 has them with ports that agree with the product photos; the ones in the other files are rougher.
+ *  Each card is stored as it sits in a right-hand slot: outer face at x = 0, lower face at y = 0, middle at z = 0. */
+function cards() {
+  const KIND = { COV003: 'c', COV004: 'hdmi', COV005: 'msd', COV001: 'a', COV002: 'dp' };
+  for (const m of meta) {
+    const name = KIND[m.name.replace('EXPANSION_CARD_', '')]; if (!name) continue; const g = read(m), s = Math.sign(g.x), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < g.p.length; i++) { lo[i % 3] = Math.min(lo[i % 3], g.p[i]); hi[i % 3] = Math.max(hi[i % 3], g.p[i]); }
+    // the CAD closes every port with a plane .7 mm behind the front. Without it the opening is a real one.
+    const B = m.box, x = s > 0 ? B[1] : B[0], back = f => f.t === 'Plane' && Math.abs(f.b[0] - f.b[1]) < .01 && Math.abs(Math.abs(f.b[0] - x) - .7) < .05 && f.b[2] < -12, wall = f => f.b[4] > B[4] + 3 && f.b[5] < B[5] - 3 && Math.abs(f.b[0] - f.b[1]) < 2.1;
+    const p = g.p.map((v, i) => i % 3 === 0 ? s * (v - (s > 0 ? hi[0] : lo[0])) : i % 3 === 1 ? v - lo[1] : s * (v - (lo[2] + hi[2]) / 2)), n = g.n.map((v, i) => i % 3 === 1 ? v : s * v);
+    split(name, { ...g, p, n }, f => back(f) ? null : wall(f) ? '_port' : '');
+  }
+}
+
 
 function laptop12() {
   const N = {
     A_PART: 'lid_cover', A_TPU: 'lid_edge', A_TPU001: 'lid_edge_rear', B_DOWN: 'lid_lower', B_PART: 'lid_frame', B_PART001: 'lid_tab_1', B_PART002: 'lid_tab_2', B_PART003: 'lid_tab_3', CAM_SH_BTN: 'lid_switch_cam', SPK_SH_BTN: 'lid_switch_mic', LOGO: 'lid_logo', PANEL: 'lid_glass',
     HC_L: 'cap_l', HC_R: 'cap_r', C_PART: 'base_deck', TP: 'base_touchpad', C_RB_L: 'base_notch_l', C_RB_R: 'base_notch_r', D_PART: 'base_bottom', D_TPU: 'base_edge', D_TPU001: 'base_edge_rear', REAR_WALL_L: 'base_wall_l', REAR_WALL_R: 'base_wall_r', MESH_L: 'base_mesh_l', MESH_R: 'base_mesh_r',
-    F_RB_L: 'base_foot_l', F_RB_R: 'base_foot_r', R_RB_R: 'base_foot_rear', PWR_BTN: 'base_power', L_LED_LENS: 'base_led_l', R_LED_LENS: 'base_led_r', EX_BTN_L: 'base_release_l', EX_BTN_R: 'base_release_r', EX_L1: 'card_1', EX_L2: 'card_2', EX_R1: 'card_3', EX_R2: 'card_4',
+    F_RB_L: 'base_foot_l', F_RB_R: 'base_foot_r', R_RB_R: 'base_foot_rear', PWR_BTN: 'base_power', L_LED_LENS: 'base_led_l', R_LED_LENS: 'base_led_r', EX_BTN_L: 'base_release_l', EX_BTN_R: 'base_release_r',
   };
   const fins = { p: [], n: [], idx: [] };
   for (const m of meta) {
@@ -79,7 +94,7 @@ function laptop13() {
     GFW_NB_ID_COVER_A: 'lid_cover', COVER_LOGO_1: 'lid_logo', BEZEL_1_1: 'lid_display', BEZEL_1_2: 'lid_panel', BEZEL_1_3: 'lid_bezel', BEZEL_HINGE_CAP_: 'lid_hinge_cap',
     BEZEL_ALS_LENS_1: 'lid_als', BEZEL_CAM_LENS_1: 'lid_cam', BEZEL_LED_1: 'lid_led', BEZEL_MIC_SWITCH: 'lid_switch_mic', BEZEL_CAM_SWITCH: 'lid_switch_cam', BEZEL_MIC_BRK_1: 'lid_brk_mic', BEZEL_CAM_BRK_1: 'lid_brk_cam',
     HINGE_PLATE_L_1: 'lid_hinge_l', HINGE_PLATE_R_1: 'lid_hinge_r', C_COVER_REFER_2: 'base_deck', C_COVER_REFER_3: 'base_touchpad', C_COVER_REFER_4: 'base_power', D_COVER_REFER_2: 'base_bottom',
-    D_COVER_REFER_3: 'base_release_r', D_COVER_REFER_4: 'base_release_l', FRAME_REFER_1: 'base_frame', HDMI_CARD_1: 'card_1', USBA_CARD_1: 'card_2', USBC_CARD_1: 'card_3', SD_CARD_1: 'card_4', CARD_LED_LENS_2: 'base_led_r', CARD_LED_LENS_3: 'base_led_l',
+    D_COVER_REFER_3: 'base_release_r', D_COVER_REFER_4: 'base_release_l', FRAME_REFER_1: 'base_frame', CARD_LED_LENS_2: 'base_led_r', CARD_LED_LENS_3: 'base_led_l',
   }; // FRAME_1 is a duplicate of FRAME_REFER_1 and is dropped
   const keys = [];
   for (const m of meta) {
@@ -87,7 +102,6 @@ function laptop13() {
     const k = Object.keys(NAMES).find(k => m.name.endsWith(k)), name = NAMES[k]; if (!k) { console.log('drop', m.name); continue; }
     if (name === 'base_bottom') { split(name, g, f => f.b[3] < -10.9 ? null : ''); split('base_feet', g, f => f.b[3] < -10.9 ? '' : null); } // rubber feet sit proud of the outer plane (y = -10.55) of the same solid
     else if (name.startsWith('lid_switch')) split(name, g, switchMark);
-    else if (/^card_[124]$/.test(name)) { const B = m.box; split(name, g, f => f.b[2] > B[2] + .2 && f.b[3] < B[3] - .2 && f.b[4] > B[4] + 3 && f.b[5] < B[5] - 3 ? '_port' : ''); } // faces that never reach the outer envelope belong to the port opening
     else add(name, g.p, g.n, g.idx);
   }
   keyboard('key', keys, ({ z }) => z < 40 ? 0 : z < 60 ? 1 : z < 79 ? 2 : z < 98 ? 3 : z < 117 ? 4 : 5, 6);
@@ -101,16 +115,13 @@ function laptop16() {
     UMA_BOT_COVER: 'shell_grille', UMA_BOT_COVER001: 'shell_trim', UMA_CAP_DFM1118: 'shell_cap', UMA_REAR_FOOT_1123: 'shell_foot', UMA_IO_COVER: 'shell_io', MXM_TOP: 'gpu_top', MXM: 'gpu_body', MXM_BOT_COVER_1123: 'gpu_grille', MXM_REAR_FOOT_1123: 'gpu_foot',
     ACOVER: 'lid_cover', ANT_MYLAR: 'lid_antenna', BEZEL: 'lid_bezel', CAMERALENS: 'lid_cam', CAMERALENS001: 'lid_als', CAMERALENS002: 'lid_led', SWITH_PLATE: 'lid_brk_mic', SWITH_PLATE001: 'lid_brk_cam', SWITCH: 'lid_switch_cam', SWITCH001: 'lid_switch_mic', SCREEN_GLASS: 'lid_display', HINGECAP: 'lid_hinge_l', HINGECAP001: 'lid_hinge_r',
   };
-  const FIXED = { GFW30_LOGO: 'lid_logo', ONE_PIECE_PLATE: 'one_plate', ONE_PIECE_PAD: 'one_pad', EXPANSION_CARD_COV003: 'card_1', EXPANSION_CARD_COV004: 'card_2', EXPANSION_CARD_COV005: 'card_3', EXPANSION_CARD_COV1: 'card_4', EXPANSION_CARD_COV001: 'card_5', EXPANSION_CARD_COV002: 'card_6' };
+  const FIXED = { GFW30_LOGO: 'lid_logo', ONE_PIECE_PLATE: 'one_plate', ONE_PIECE_PAD: 'one_pad' };
   const keys = [], num = [], macro = [];
   for (const m of meta) {
     const g = read(m); if (m.name.startsWith('FW_LOTUS_ID_KEYBOARD')) { keys.push(g); continue; } if (m.name.startsWith('FW_LOTUS_ID_NUMPAD_1')) { macro.push(g); continue; } if (m.name.startsWith('FW_LOTUS_ID_NUMPAD')) { num.push(g); continue; }
     const name = FIXED[m.name] || N[m.name.replace(/^IFW(70)?_ID_D_/, '')]; if (!name) { console.log('drop', m.name); continue; } // the _PC frames repeat the numpad and macropad frames
     if (name === 'base_vent') split(name, g, f => f.t === 'Plane' && f.b[3] < -.79 ? null : ''); // the underside is never visible
     else if (name.startsWith('lid_switch')) split(name, g, switchMark);
-    else if (name.startsWith('card_')) { // the CAD closes every port with a plane .7 mm behind the front. Without it the opening is a real one.
-      const B = m.box, side = Math.sign(g.x), x = side > 0 ? B[1] : B[0], back = f => f.t === 'Plane' && Math.abs(f.b[0] - f.b[1]) < .01 && Math.abs(Math.abs(f.b[0] - x) - .7) < .05 && f.b[2] < -12;
-      split(name, g, f => back(f) ? null : f.b[4] > B[4] + 3 && f.b[5] < B[5] - 3 && Math.abs(f.b[0] - f.b[1]) < 2.1 ? '_port' : ''); }
     else if (name === 'gpu_grille') split(name, g, f => Math.max(-f.b[0], f.b[1]) > 139.85 || f.b[5] > 74.9 ? '_trim' : ''); // one solid in the CAD, two finishes on the real part
     else add(name, g.p, g.n, g.idx);
   }

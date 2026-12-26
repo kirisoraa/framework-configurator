@@ -5,7 +5,8 @@ import { BEZEL, KEYBOARD, METAL, CARD } from './options.js';
 import { ACCENT, ACCENT2, field, drawLegends, drawSwitches, drawGaps, drawHalo, drawWallpaper } from './keyboard.js';
 import { POWER, powerRing, drawSpill, drawMark, markDistance, MARK, strip, screws } from './details.js';
 import { materials, std, relief } from './materials.js';
-import { loadModel, box, cyl, sequence, cardParts } from './parts.js';
+import { loadModel, box, cyl, sequence } from './parts.js';
+import { addCards, jack } from './cards.js';
 
 const HINGE = [0, -4, 4.2]; // axis of the r 1.5 mm cylinders shared by the hinge frame and the hinge cap
 export async function laptop13({ tex, small, maxT }) {
@@ -20,13 +21,13 @@ export async function laptop13({ tex, small, maxT }) {
   const lidIn = new THREE.Group(); lidIn.position.set(0, 4, -4.2); lid.add(lidIn);
   for (const [n, m] of Object.entries(P)) (n.startsWith('lid_') ? lidIn : base).add(m);
   const mat = (o, ...n) => n.forEach(x => P[x] && (P[x].material = o));
-  mat(black, 'card_1_port', 'card_2_port', 'card_4_port'); mat(soft, 'lid_panel', 'base_frame', 'lid_hinge_l', 'lid_hinge_r'); mat(rubber, 'base_feet'); mat(lens, 'lid_cam', 'lid_als'); mat(std('#4a4c4e', .5), 'lid_led'); mat(ledM, 'base_led_l', 'base_led_r');
+  mat(soft, 'lid_panel', 'base_frame', 'lid_hinge_l', 'lid_hinge_r'); mat(rubber, 'base_feet'); mat(lens, 'lid_cam', 'lid_als'); mat(std('#4a4c4e', .5), 'lid_led'); mat(ledM, 'base_led_l', 'base_led_r');
   const ringM = std('#b3b5b7', .45, 0, { emissive: '#f6f8ff', emissiveIntensity: 0 }), ring = new THREE.Mesh(powerRing(), ringM), pb = P.base_power.geometry.boundingBox, px = (pb.min.x + pb.max.x) / 2, pz = (pb.min.z + pb.max.z) / 2;
   ring.position.set(px, .015, pz); ring.name = 'base_power_ring'; ring.receiveShadow = true; base.add(ring);
   // The CAD has both switches at the inner end of their openings. Move them outward so the slot shows next to the camera, as in the photos.
   for (const [n, s] of [['mic', -1], ['cam', 1]]) { P[`lid_switch_${n}`].position.x = P[`lid_switch_${n}_mark`].position.x = s * 1.5; box(lidIn, s * 5.8, .85, 223.28, 1.55, .1, 4.5, black); box(lidIn, s * 37.69, 1, 223.28, 1.6, .2, 1.6, black); }
   const screwM = std('#b4b3b0', .34, 1), torx = screws(screwM, black); base.add(...torx);
-  box(base, 0, -6, 122, 270, 6, 186, black); // dark interior behind the vents
+  box(base, 0, -6, 65, 234, 6, 72, black); box(base, 0, -6, 158, 270, 6, 114, black); // dark interior behind the vents, clear of the cards
   // --- parts seen through translucent bezels (closed-lid coordinates, seen from -y)
   const inner = new THREE.Group(); lidIn.add(inner);
   const rnd = sequence(7);
@@ -44,12 +45,9 @@ export async function laptop13({ tex, small, maxT }) {
   for (let i = 0; i < 64; i++) { const x = (rnd() - .5) * 78; if (Math.abs(x) < 5) continue; box(inner, x, 1, 220.8 + rnd() * 5, .6 + rnd() * 2.2, .3, .5 + rnd() * 1.4, [steel, black, gold, black, dkSteel][rnd() * 5 | 0]); }
   const dot = new THREE.InstancedMesh(new THREE.BoxGeometry(.75, .1, .45), std('#75777a', .5, .6), 88 * 4), M4 = new THREE.Matrix4(); for (let r = 0, i = 0; r < 4; r++) for (let c = 0; c < 88; c++) dot.setMatrixAt(i++, M4.makeTranslation((c - 43.5) * 2.35, 1.36, 16.6 + r * 1.9)); inner.add(dot);
   { const t = cyl(inner, 0, -4, 4.2, 3.3, 252, std('#5a5c5e', .5, .3)); t.rotation.z = Math.PI / 2; }
-  // --- parts seen through translucent expansion cards
-  const cardIn = [1, 2, 3, 4].map(i => cardParts(base, P[`card_${i}`].geometry.boundingBox, -9.6, rnd, { pcb, steel, dkSteel, black, gold }));
-  { // the USB-C card has no opening in the CAD, so add one
-    const b = P.card_3.geometry.boundingBox, z = (b.min.z + b.max.z) / 2, slot = (w, h, d, m, x) => { const s = new THREE.Shape(), q = h / 2, k = w / 2 - q; s.absarc(k, 0, q, -Math.PI / 2, Math.PI / 2); s.absarc(-k, 0, q, Math.PI / 2, Math.PI * 1.5); const o = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).rotateY(Math.PI / 2), m); o.position.set(x, -7.1, z); base.add(o); };
-    slot(9.4, 3.6, .04, steel, b.max.x); slot(8.8, 3, .04, black, b.max.x + .02); slot(6.6, .8, .04, soft, b.max.x + .04);
-  }
+  // --- expansion cards and headphone jack
+  const slot = (s, z) => s < 0 ? [-148.315, -10.55, z, -117.1, -3.75, z + 30] : [117.1, -10.55, z, 148.315, -3.75, z + 30], cardIn = await addCards(base, P, [['hdmi', slot(-1, 27.8)], ['a', slot(-1, 68.4)], ['c', slot(1, 27.8)], ['msd', slot(1, 68.4)]]);
+  jack(base, -147.7, -6, 116, 2.25);
   { const b = P.lid_cam.geometry.boundingBox, x = (b.min.x + b.max.x) / 2, z = (b.min.z + b.max.z) / 2; cyl(lidIn, x, b.min.y, z, 2.1, .04, std('#26282b', .3, .8)); cyl(lidIn, x, b.min.y - .02, z, 1.6, .04, lens); cyl(lidIn, x, b.min.y - .04, z, .7, .03, std('#1b2a4a', .1, .5)); }
   // --- keyboard layers
   const f = field(keys);
@@ -74,7 +72,7 @@ export async function laptop13({ tex, small, maxT }) {
     mat(finish(METAL[s.top], 'metal'), 'lid_cover'); mat(s.top === 'silver' ? logoS : logoG, 'lid_logo');
     mat(finish(METAL[s.deck], 'metal'), 'base_deck'); mat(s.deck === 'silver' ? padS : padG, 'base_touchpad'); mat(s.deck === 'silver' ? padS : padG, 'base_power');
     mat(finish(METAL[s.bottom], 'metal'), 'base_bottom', 'base_release_l', 'base_release_r'); screwM.color.set(s.bottom === 'silver' ? '#b4b3b0' : '#4c4d50');
-    s.cards.forEach((c, i) => { mat(finish(CARD[c], 'card'), `card_${i + 1}`); cardIn[i].visible = !!CARD[c].clear; });
+    s.cards.forEach((c, i) => { mat(finish(CARD[c], 'card'), `card_${i + 1}`, `card_${i + 1}_port`); cardIn[i].visible = !!CARD[c].clear; });
     for (const k of keys) k.mesh.material = finish(K.accent && ACCENT.has(k.id) ? { color: K.accent } : K.accent2 && ACCENT2.has(k.id) ? { color: K.accent2 } : K, 'key');
     for (const k of keys) k.mesh.castShadow = !K.clear;
     legends.visible = !!K.legends; under.material = K.clear ? swM : gapM;

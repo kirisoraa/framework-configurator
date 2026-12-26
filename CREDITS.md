@@ -1,8 +1,8 @@
 # Credits
 
-- Laptop 12 CAD: Framework Computer Inc, CC BY 4.0. This project converts and modifies the model. It adds keycaps, key labels, card ports, prints on the glass, internal parts and materials.
+- Laptop 12 CAD: Framework Computer Inc, CC BY 4.0. This project converts and modifies the model. It adds keycaps, key labels, the inside of the headphone jack, prints on the glass, internal parts and materials.
 - Laptop 13 CAD: Framework Computer Inc, CC BY 4.0. This project converts and modifies the model. It adds key labels, internal parts and materials.
-- Laptop 16 CAD: Framework Computer Inc, CC BY 4.0. This project converts and modifies the models for the Expansion Bay Shell and Graphics Module. It adds a one-piece touchpad, LED matrix, key labels, port interiors, internal parts and materials.
+- Laptop 16 CAD: Framework Computer Inc, CC BY 4.0. This project converts and modifies the models for the Expansion Bay Shell and Graphics Module. The expansion cards from these files are used in all three laptops. It adds a one-piece touchpad, LED matrix, key labels, port interiors, internal parts and materials.
 - Framework logo and wordmark: Framework Computer Inc. The models show these marks as product details.
 - three.js: MIT license.
 - Inter and Open Sans: SIL Open Font License 1.1. These fonts come from Fontsource.

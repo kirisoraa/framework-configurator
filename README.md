@@ -22,7 +22,9 @@ The colors are estimates from photos. Screen settings and light can change how c
 
 Select one color for the whole case, or a different color for each part. Select **Tent**, **Stand** or **Tablet** to fold the lid over.
 
-The CAD has no keycaps. This project adds caps that fit the openings in the CAD. The key labels, card ports and screen border are estimates from photos.
+The CAD has no keycaps. This project adds caps that fit the openings in the CAD. The key labels, headphone jack and screen border are estimates from photos.
+
+All three laptops use the same expansion cards. The shells and openings come from the Laptop 16 CAD. The sockets and boards inside are modeled after photos.
 
 ## Laptop 16
 

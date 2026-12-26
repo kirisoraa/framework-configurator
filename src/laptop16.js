@@ -5,7 +5,8 @@ import { BEZEL16, KEYBOARD16, MODULE, METAL, CARD } from './options.js';
 import { LAYOUT, NUMPAD, field, drawLegends, drawSwitches, drawGaps, drawHalo, drawWallpaper, rainbow } from './keyboard.js';
 import { POWER, drawSpill, drawMark, markDistance, MARK, markSurface } from './details.js';
 import { materials, std, relief } from './materials.js';
-import { loadModel, box, cyl, sequence, cardParts } from './parts.js';
+import { loadModel, box, cyl, sequence } from './parts.js';
+import { addCards } from './cards.js';
 
 export const HINGE = [0, 1, 4.1]; // shaft holes (r 1.5 mm) in the hinge end caps
 export const MARK16 = { y: 5.1, z: 12, up: [0, -1], mid: 5.9, left: -174.6, width: 28.2 }; // flat top of the left end cap, measured in two official photos
@@ -67,20 +68,9 @@ export async function laptop16({ tex, small, maxT }) {
   }
   box(inner, 0, 1.35, 263.6, 88, .4, 6.4, pcb, .15); for (let i = 0; i < 70; i++) { const x = (rnd() - .5) * 84; if (Math.abs(x) < 5.5) continue; box(inner, x, 1.05, 261.2 + rnd() * 5, .6 + rnd() * 2.2, .3, .5 + rnd() * 1.4, [steel, black, gold, black, dkSteel][rnd() * 5 | 0]); }
   box(inner, 0, 1.3, 34, 210, .3, 6, pcb, .1); for (let i = 0; i < 90; i++) box(inner, (rnd() - .5) * 200, 1.05, 32 + rnd() * 4.5, .8 + rnd() * 3, .3, .6 + rnd() * 1.6, [black, plate, gold, black][rnd() * 4 | 0]);
-  // --- expansion cards: board inside, and a real opening behind every port. Place and size of the openings come from the CAD.
-  const names = [1, 2, 3, 4, 5, 6].map(i => `card_${i}`), cardIn = names.map(n => cardParts(base, P[n].geometry.boundingBox, -9.6, rnd, { pcb, steel, dkSteel, black, gold })), portM = std('#1a1b1c', .5), innerM = std('#0a0a0b', .7);
-  /** Openings as polygons in [z, y], as shares of the half size: metal shell set back a little, dark inside, and the tongue. */
-  const shellM = std('#8f9194', .42, 1), SHELL = { a: [[-1, -1], [1, -1], [1, 1], [-1, 1]], hdmi: [[-1, 1], [1, 1], [1, -.2], [.72, -.45], [.66, -1], [-.66, -1], [-.72, -.45], [-1, -.2]], dp: [[-1, 1], [1, 1], [1, -.35], [.8, -1], [-1, -1]] };
-  function port(card, b, kind) {
-    const s = Math.sign(card.max.x + card.min.x), x = s > 0 ? card.max.x : card.min.x, z = (b.min.z + b.max.z) / 2, y = (b.min.y + b.max.y) / 2, w = b.max.z - b.min.z, h = b.max.y - b.min.y, open = s > 0 ? 0 : 1;
-    const g = new THREE.BoxGeometry(9, h + .3, w + .3), keep = []; for (let f = 0; f < 6; f++) if (f !== open) for (let i = 0; i < 6; i += 3) { const [p, q, r] = g.index.array.slice(f * 6 + i, f * 6 + i + 3); keep.push(p, r, q); } // starts behind the .7 mm front wall
-    g.setIndex(keep); const n = g.attributes.normal.array; for (let i = 0; i < n.length; i++) n[i] *= -1; const hole = new THREE.Mesh(g, innerM); hole.position.set(x - s * 5.2, y, z); hole.receiveShadow = true; base.add(hole);
-    const tongue = (w, h, d, dy = 0) => box(base, x - s * (d + 3.5), y + dy, z, 7, h, w, portM, .12);
-    if (kind === 'c') tongue(6.6, .75, 1.6); if (kind === 'hdmi') tongue(10.6, .9, 1.8, .7); if (kind === 'dp') tongue(12.4, 1, 1.8, .85); if (kind === 'a') tongue(11.2, 1.7, 1.3, .85);
-    if (!SHELL[kind]) return; const poly = (Type, k) => { const q = new Type(), u = w / 2 - k, v = h / 2 - k; SHELL[kind].forEach(([a, c], i) => q[i ? 'lineTo' : 'moveTo'](-s * a * u, c * v)); q.closePath(); return q; }, shape = poly(THREE.Shape, .12); shape.holes.push(poly(THREE.Path, .42));
-    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 7, bevelEnabled: false }).rotateY(Math.PI / 2), shellM); m.position.set(s > 0 ? x - 7.35 : x + .35, y, z); m.receiveShadow = true; base.add(m);
-  }
-  for (const [n, kind] of [['card_1', 'c'], ['card_2', 'hdmi'], ['card_3', 'sd'], ['card_4', 'c'], ['card_5', 'a'], ['card_6', 'dp']]) port(P[n].geometry.boundingBox, P[`${n}_port`].geometry.boundingBox, kind);
+  // --- expansion cards
+  const slot = (s, z) => s < 0 ? [-178.29, -12.85, z, -147.09, -6.25, z + 29.8] : [147.09, -12.85, z, 178.29, -6.25, z + 29.8];
+  const names = [1, 2, 3, 4, 5, 6].map(i => `card_${i}`), cardIn = await addCards(base, P, [['c', slot(-1, 81.75)], ['hdmi', slot(-1, 116.65)], ['msd', slot(-1, 151.55)], ['c', slot(1, 81.75)], ['a', slot(1, 116.65)], ['dp', slot(1, 151.55)]]);
   // --- LED matrix: 9 x 34 LEDs on a dark board under a clear cover
   const boardM = std('#17181d', .5, 0, { map: tex(ledBoard()) }), coverM = new THREE.MeshPhysicalMaterial({ color: '#aeb4c4', roughness: .06, transparent: true, opacity: .1, clearcoat: 1, depthWrite: false }), edgeM = new THREE.MeshPhysicalMaterial({ color: '#9aa0ae', roughness: .15, transparent: true, opacity: .55, depthWrite: false }), chipM = std('#d9b13a', .42), padsM = std('#dedbd2', .4, .3), litM = std('#f4e7c0', .4, 0, { emissive: '#f3f5ff', emissiveIntensity: 0 });
   const chips = { chip: [], pad: [], lit: [] };

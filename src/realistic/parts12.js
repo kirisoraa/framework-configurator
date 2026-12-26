@@ -1,14 +1,15 @@
 // What Realistic mode needs to know about the Laptop 12.
 import * as THREE from 'three';
 import { SHELL12, CAP12, PAD12, KEYBOARD12, CARD } from '../options.js';
+import { GLASS } from '../laptop12.js';
 
 /** Adds the slots and what is printed on glass and keys. Returns slotOf(mesh) and paint(state). */
 export function parts12(kit, { mat, slot, grain, canvasTex, put, rect, paint }) {
   const { keys, f } = kit;
   for (const n of ['cover', 'bottom', 'deck']) mat(n, grain(.45, false)); for (const n of ['rim', 'rimD', 'foot', 'cap', 'pad', 'key', 'frame']) mat(n, grain(.25, false)); for (let i = 1; i < 5; i++) mat(`card${i}`, grain(.4, false));
-  mat('logo', { roughness: .42 }); mat('screw', { metalness: 1, roughness: .32, color: '#b9ac98' }); mat('ring', { color: '#5b5e61', roughness: .4 }); mat('screen', { color: '#050506', roughness: .09, specularIntensity: .8 }); mat('glass', { color: '#050506', roughness: .06, specularIntensity: .8 }); mat('under', { color: '#0a0a0b', roughness: .7 });
+  mat('logo', { roughness: .42 }); mat('screw', { metalness: 1, roughness: .32, color: '#b9ac98' }); mat('ring', { color: '#5b5e61', roughness: .4 }); mat('screen', { color: '#030304', roughness: .02, ior: GLASS }); mat('glass', { color: '#030304', roughness: .02, ior: GLASS }); mat('under', { color: '#0a0a0b', roughness: .7 });
   const NAMED = { lid_cover: 'cover', lid_lower: 'cover', lid_edge: 'rim', lid_edge_rear: 'rim', lid_logo: 'logo', lid_glass: 'glass', base_deck: 'deck', base_notch_l: 'deck', base_notch_r: 'deck', base_touchpad: 'pad', cap_l: 'cap', cap_r: 'cap' };
-  for (const n of ['base_bottom', 'base_wall_l', 'base_wall_r', 'base_release_l', 'base_release_r']) NAMED[n] = 'bottom'; for (const n of ['base_edge', 'base_edge_rear', 'base_power', 'base_foot_rear']) NAMED[n] = 'rimD'; for (const n of ['base_foot_l', 'base_foot_r']) NAMED[n] = 'foot'; for (let i = 1; i < 5; i++) NAMED[`card_${i}`] = `card${i}`;
+  for (const n of ['base_bottom', 'base_wall_l', 'base_wall_r', 'base_release_l', 'base_release_r']) NAMED[n] = 'bottom'; for (const n of ['base_edge', 'base_edge_rear', 'base_power', 'base_foot_rear']) NAMED[n] = 'rimD'; for (const n of ['base_foot_l', 'base_foot_r']) NAMED[n] = 'foot'; for (let i = 1; i < 5; i++) NAMED[`card_${i}`] = NAMED[`card_${i}_port`] = `card${i}`;
   const BY = new Map([[kit.screwM, 'screw'], [kit.slitM, 'ring'], [kit.frameM, 'frame'], [kit.keyM, 'key']]), slotOf = o => NAMED[o.name] || BY.get(o.material) || null;
   // --- legends, one small sheet per key, split over two maps
   const c = kit.legends, xm = (f.x0 + f.x1) / 2, w = (f.x1 - f.x0) / 2, h = f.z1 - f.z0;
