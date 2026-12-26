@@ -89,6 +89,13 @@ $('#copy').onclick = async () => {
 };
 $('#save').onclick = () => { if (!scene) return; scene.draw(); try { $('#c').toBlob(b => { if (!b) return say('Could not save the image.'); const a = el('a', { href: URL.createObjectURL(b), download: `laptop-${state.model}-colors.png` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); say('Image saved.'); }, 'image/png'); } catch { say('Could not save the image.'); } };
 $('#reset').onclick = () => { slot = side = -1; const was = structuredClone(state), d = structuredClone(MODELS[state.model].defaults); set(d); scene?.view(d.view); say('Reset to defaults.', () => { set(was); scene?.view(was.view); $('#reset').focus(); }); };
+// --- only the picture: hides everything except the button that brings the rest back
+{ const c = document.body.classList, b = $('#ui'); let scroll = 0, idle;
+  const wake = () => { c.remove('idle'); clearTimeout(idle); if (c.contains('bare')) idle = setTimeout(() => c.add('idle'), 2500); };
+  const bare = on => { if (on) scroll = scrollY; c.toggle('bare', on); b.textContent = on ? 'Show UI' : 'Hide UI'; if (!on) scrollTo(0, scroll); wake(); };
+  b.onclick = e => { bare(!c.contains('bare')); if (e.detail) b.blur(); }; // keyboard focus keeps the button in sight, a click must not
+  addEventListener('keydown', e => { if (e.key === 'Escape' && c.contains('bare')) bare(false); });
+  for (const t of ['pointermove', 'pointerdown', 'keydown']) addEventListener(t, wake, { passive: true }); }
 addEventListener('hashchange', () => { const n = fromHash(location.hash), v = n.view !== state.view; set(n, { hash: false }); if (v) scene?.view(n.view); });
 sync();
 const app = window.__app = { ready: false, set, get: () => structuredClone(state), view: (n, now) => { set({ view: n }); scene.view(state.view, now); }, lid: d => set({ lid: d }), info: () => scene.info(), settled: () => scene.settled(), get real() { return scene?.real; }, get scene() { return scene; } };

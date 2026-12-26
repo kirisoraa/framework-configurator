@@ -16,7 +16,7 @@ This is an unofficial project. It is not affiliated with Framework.
 4. Select a view or a light setting.
 5. Turn on **Realistic** to see the laptop on a desk.
 
-Select **Copy link** to share a configuration. Select **Save image** to download a picture.
+Select **Copy link** to share a configuration. Select **Save image** to download a picture. Select **Hide UI** to see only the laptop. Press Esc or select **Show UI** to bring the controls back.
 
 **Realistic** shows the laptop on a desk indoors. Select **Studio** for daylight or **Night** for an evening with lamps. This mode works your graphics card hard. Older devices can slow down, and batteries drain faster. The image can look grainy while the laptop moves. The image becomes clearer when the laptop stops. The first start can take a few seconds.
 

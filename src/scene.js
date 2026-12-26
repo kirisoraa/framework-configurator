@@ -63,8 +63,9 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
     const lid = L.lidIn; lid.updateWorldMatrix(true, false); const at = lid.localToWorld(new THREE.Vector3(0, 0, 110)), out = new THREE.Vector3(0, 1, 0).transformDirection(lid.matrixWorld), k = camera.position.clone().sub(at).normalize().dot(out);
     if (part === 'top') return k > .2; if (L.front?.(st)) return part === 'hinge'; if (camera.position.y < 10) return false; if (part === 'cards') return left === undefined || (camera.position.x < -60) === left && Math.abs(camera.position.x) > 60; return lidTo >= 20 && k < -.1;
   }
+  const far = () => Math.max(1, 1.3 / camera.aspect); // a narrow picture needs more distance
   function view(name, now, mirror) {
-    let [d, t, dist] = (tracing() ? L.deskViews : L.views)[name !== 'front' ? name : lidTo < 20 ? 'closed' : L.front?.(st) || 'front']; if (mirror !== undefined && d[0] < 0 !== mirror) { d = [-d[0], d[1], d[2]]; t = [-t[0], t[1], t[2]]; } const a = camera.aspect, k = Math.max(1, 1.3 / a), to = new THREE.Vector3(...t), pos = new THREE.Vector3(...d).normalize().multiplyScalar(dist * k).add(to);
+    let [d, t, dist] = (tracing() ? L.deskViews : L.views)[name !== 'front' ? name : lidTo < 20 ? 'closed' : L.front?.(st) || 'front']; if (mirror !== undefined && d[0] < 0 !== mirror) { d = [-d[0], d[1], d[2]]; t = [-t[0], t[1], t[2]]; } const k = far(), to = new THREE.Vector3(...t), pos = new THREE.Vector3(...d).normalize().multiplyScalar(dist * k).add(to);
     controls.maxDistance = 1500 * k;
     if (now || reduced()) { tween = null; camera.position.copy(pos); controls.target.copy(to); controls.update(); }
     else { const s0 = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)), s1 = new THREE.Spherical().setFromVector3(pos.clone().sub(to)); let dt = s1.theta - s0.theta; dt = Math.atan2(Math.sin(dt), Math.cos(dt)); tween = { t: 0, s0, s1, dt, a: controls.target.clone(), b: to }; }
@@ -98,7 +99,8 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
     else controls.update();
     if (dirty) { if (tracing()) { dirty = false; real_.moved(); if (!real_.ready) renderer.render(scene, camera); } else draw(); }
   }
-  function resize() { const r = canvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return; const first = camera.aspect === 1; renderer.setSize(r.width, r.height, false); const old = camera.aspect; camera.aspect = r.width / r.height; innerWidth > 860 ? camera.setViewOffset(r.width, r.height, 0, 26, r.width, r.height) : camera.clearViewOffset(); camera.updateProjectionMatrix(); if (st && !first && Math.abs(old - camera.aspect) > .15) view(st.view, true); real_?.resize(); dirty = true; }
+  /** Keeps the angle someone turned the laptop to, and only corrects the distance. */
+  function resize() { const r = canvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return; const first = camera.aspect === 1; renderer.setSize(r.width, r.height, false); const old = far(); camera.aspect = r.width / r.height; innerWidth > 860 && !document.body.classList.contains('bare') ? camera.setViewOffset(r.width, r.height, 0, 26, r.width, r.height) : camera.clearViewOffset(); camera.updateProjectionMatrix(); if (st && !first && far() !== old) { if (tween) view(st.view, true); else { controls.maxDistance = 1500 * far(); camera.position.sub(controls.target).multiplyScalar(far() / old).add(controls.target); controls.update(); } } real_?.resize(); dirty = true; }
   new ResizeObserver(resize).observe(canvas.parentElement); resize();
   return {
     apply, view, sees, setLid, draw, get real() { return real_; },
