@@ -1,12 +1,12 @@
 # Laptop color preview
 
-Preview color combinations for the Framework Laptop 13 and Laptop 16.
+Preview color combinations for the Framework Laptop 12, Laptop 13 and Laptop 16.
 
 This is an unofficial project. It is not affiliated with Framework.
 
 ## Try the site
 
-1. Select **Laptop 13** or **Laptop 16**.
+1. Select **Laptop 12**, **Laptop 13** or **Laptop 16**.
 2. Select a color for each part.
 3. Drag the laptop to turn it.
 4. Select a view or a light setting.
@@ -17,6 +17,12 @@ Select **Copy link** to share a configuration. Select **Save image** to download
 **Realistic** shows the laptop on a desk indoors. Select **Studio** for daylight or **Night** for an evening with lamps. This mode works your graphics card hard. Older devices can slow down, and batteries drain faster. The image can look grainy while the laptop moves. The image becomes clearer when the laptop stops. The first start can take a few seconds.
 
 The colors are estimates from photos. Screen settings and light can change how colors appear. Check part compatibility before you buy a part.
+
+## Laptop 12
+
+Select one color for the whole case, or a different color for each part. Select **Tent**, **Stand** or **Tablet** to fold the lid over.
+
+The CAD has no keycaps. This project adds caps that fit the openings in the CAD. The key labels, card ports and screen border are estimates from photos.
 
 ## Laptop 16
 
@@ -42,13 +48,13 @@ Open `http://127.0.0.1:4173/` in a browser.
 - `npm run package` creates an offline ZIP in `release/`.
 - `npm run test:package` tests the offline ZIP.
 - `python3 scripts/room.py` rebuilds the room and desk images. This requires NumPy and Pillow.
-- `npm run model` rebuilds both models from the CAD files. This requires FreeCADCmd.
+- `npm run model` rebuilds the models from the CAD files. This requires FreeCADCmd.
 
 To test the offline ZIP, unzip it first. Then open `Open me.html` in a browser. A link copied from that file points to your local file. Use **Save image** to share a picture instead.
 
 ## Model and colors
 
-Framework supplied the CAD for both laptops. The page uses modified versions of those models.
+Framework supplied the CAD for all three laptops. The page uses modified versions of those models.
 
 The key labels, some internal parts and surface details are estimates. The Graphite parts use Laptop 13 geometry. The Laptop 13 Pro has a different body shape.
 

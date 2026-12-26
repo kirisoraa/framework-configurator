@@ -1,6 +1,6 @@
 import './style.css';
 import { createScene } from './scene.js';
-import { MODELS, KEYBOARD, KEYBOARD16, BEZEL, BEZEL16, METAL, CARD, MODULE, POSITION, BESIDE, TOUCHPAD, BAY, FITS, LIGHT, VIEW, clean, toHash, fromHash } from './options.js';
+import { MODELS, SHELL12, CAP12, PAD12, KEYBOARD12, FOLD, KEYBOARD, KEYBOARD16, BEZEL, BEZEL16, METAL, CARD, MODULE, POSITION, BESIDE, TOUCHPAD, BAY, FITS, LIGHT, VIEW, clean, toHash, fromHash } from './options.js';
 const $ = s => document.querySelector(s), el = (t, p = {}, ...c) => { const e = document.createElement(t); for (const [k, v] of Object.entries(p)) k in e && k !== 'role' ? e[k] = v : e.setAttribute(k, v); e.append(...c); return e; };
 const mq = matchMedia('(prefers-reduced-motion: reduce)');
 let state = location.hash.length > 1 ? fromHash(location.hash) : clean({}), scene = null, slot = -1, side = -1, openLid = state.lid > 5 ? state.lid : 110, panel = null;
@@ -15,9 +15,10 @@ let hashAt = 0, hashTimer; const writeHash = () => { clearTimeout(hashTimer); co
 const full = o => o.name + (o.pro ? ' (13 Pro)' : '');
 let mt; const say = (t, undo) => { $('#msg').replaceChildren(t, ...(undo ? [el('button', { type: 'button', onclick: () => { undo(); say('Restored.'); } }, 'Undo')] : [])); clearTimeout(mt); mt = setTimeout(() => $('#msg').replaceChildren(), undo ? 8000 : 4000); };
 /** Turns the laptop when the part that was just changed faces away. Nothing moves when the part is already in sight. */
-function look(part, left) { if (!scene || scene.sees(part, left)) return; const v = { top: 'lid', bottom: 'underside' }[part] || 'front'; set({ view: v, ...(state.lid < 20 && ['bezel', 'keyboard', 'deck', 'modules'].includes(part) ? { lid: openLid } : {}) }); scene.view(v, false, left); }
+function look(part, left) { if (!scene || scene.sees(part, left)) return; const v = { top: 'lid', bottom: 'underside' }[part] || 'front'; set({ view: v, ...(state.fold ? { fold: 'laptop' } : {}), ...(state.lid < 20 && ['bezel', 'keyboard', 'deck', 'modules', 'trackpad', 'hinge'].includes(part) ? { lid: openLid } : {}) }); scene.view(v, false, left); }
 /** Resolves when the change is on screen. Only switching to a laptop for the first time has to load something. */
 async function set(patch, { hash = true } = {}) {
+  if (state.model === '12' && state.fold !== 'laptop' && !('fold' in patch) && ('lid' in patch || patch.view && patch.view !== 'front')) patch = { ...patch, fold: 'laptop' }; // these only make sense with the keyboard up
   const before = state, viewChanged = patch.view && patch.view !== state.view, other = patch.model !== state.model && MODELS[patch.model];
   state = clean(patch, other ? { ...(last[patch.model] || other.defaults), light: state.light, real: state.real, view: state.view, lid: Math.min(state.lid, other.maxLid), screen: state.screen, backlight: state.backlight, power: state.power } : state); last[state.model] = state; if (state.lid > 5) openLid = state.lid; if (other) slot = side = -1;
   if (hash) writeHash(); sync(); if (!scene) return;
@@ -40,7 +41,7 @@ const group = (label, out, ...c) => el('fieldset', {}, el('legend', {}, el('span
 function row(label, key, table) { const out = el('output'); rows.push(() => out.textContent = full(table[state[key]])); return group(label, out, swatches(table, key, label, out, () => state[key], id => { set({ [key]: id }); look(key); })); }
 /** Plain text buttons. can(id) says whether a choice fits the other parts; put changes what a click does. */
 function choice(label, key, table, { can = () => true, put = id => set({ [key]: id }), show = () => true } = {}) {
-  const out = el('output'), box = pickOne(el('div', { className: 'slots' }), label), g = group(label, out, box);
+  const out = el('output'), box = pickOne(el('div', { className: Object.keys(table).length === 4 ? 'slots pairs' : 'slots' }), label), g = group(label, out, box);
   for (const [id, name] of Object.entries(table)) { const b = radio(name); b.dataset.opt = key; b.dataset.val = id; b.onclick = () => put(id); rows.push(() => { check(b, state[key] === id); b.disabled = !can(id); }); box.append(b); }
   rows.push(() => { out.textContent = table[state[key]]; g.hidden = !show(); }); return g;
 }
@@ -52,7 +53,13 @@ function places(label, key, table, all, names, at, choose, show = () => true) {
   rows.push(() => { out.textContent = cur() ? table[cur()].name : 'Mixed'; g.hidden = !show(); }); return g;
 }
 const cards = () => places('Expansion cards', 'cards', CARD, 'All slots', MODELS[state.model].slots, () => slot, k => { slot = k; });
+/** One click for the whole case. Cards and touchpad follow as long as they matched the case before. */
+function whole() {
+  const out = el('output'), cur = () => state.top === state.bottom && state.top === state.hinge ? state.top : null; rows.push(() => out.textContent = cur() ? SHELL12[cur()].name : 'Mixed');
+  return group('Color', out, swatches(SHELL12, 'color', 'Color', out, cur, id => { const was = cur(), pad = c => c === 'lavender' ? 'lavender' : 'gray'; set({ top: id, bottom: id, hinge: id, ...(was && state.cards.every(c => c === was) ? { cards: state.cards.map(() => id) } : {}), ...(was && state.trackpad === pad(was) ? { trackpad: pad(id) } : {}) }); }));
+}
 const PANEL = {
+  12: () => [whole(), choice('Position', 'fold', Object.fromEntries(Object.entries(FOLD).map(([k, f]) => [k, f.name]))), row('Top cover', 'top', SHELL12), row('Bottom cover', 'bottom', SHELL12), row('Hinge caps', 'hinge', CAP12), row('Touchpad', 'trackpad', PAD12), row('Keyboard', 'keyboard', KEYBOARD12), el('p', { className: 'help' }, 'The keyboard deck comes in one color. Colored cards are USB-C; other ports come in fewer colors.'), cards()],
   13: () => [row('Bezel', 'bezel', BEZEL), row('Keyboard', 'keyboard', KEYBOARD), row('Top cover', 'top', METAL), row('Input cover', 'deck', METAL), row('Bottom cover', 'bottom', METAL), el('p', { className: 'help' }, 'Graphite is a Laptop 13 Pro finish. Check part compatibility before buying.'), cards()],
   16: () => [row('Bezel', 'bezel', BEZEL16), row('Keyboard', 'keyboard', KEYBOARD16), choice('Keyboard position', 'position', POSITION),
     choice('Beside the keyboard', 'beside', BESIDE, { put: id => set({ beside: id, ...(id !== 'small' && state.position === 'center' ? { position: 'left' } : {}) }) }), // these two need the space of both small modules
@@ -69,7 +76,7 @@ $('#tools').append(
   seg('Lighting', Object.entries(LIGHT).map(([k, n]) => [n, () => state.light === k, () => set({ light: k }), 'light', k])),
   seg('Rendering', [['Realistic', () => state.real, () => set({ real: !state.real }), 'real', 'toggle']], false), more,
   seg('View', Object.entries(VIEW).map(([k, n]) => [n, () => state.view === k, () => { set({ view: k }); scene?.view(k); }, 'view', k])),
-  seg('Laptop', [['Lid open', () => state.lid > 5, () => set({ lid: state.lid > 5 ? 0 : openLid }), 'lid', 'toggle'], ['Screen', () => state.screen, () => set({ screen: !state.screen }), 'screen', 'toggle'], ['Backlight', () => state.backlight, () => set({ backlight: !state.backlight }), 'backlight', 'toggle'], ['Power light', () => state.power, () => set({ power: !state.power }), 'power', 'toggle']], false));
+  seg('Laptop', [['Lid open', () => state.lid > 5, () => set({ lid: state.lid > 5 ? 0 : openLid }), 'lid', 'toggle'], ['Screen', () => state.screen, () => set({ screen: !state.screen }), 'screen', 'toggle'], ['Backlight', () => state.backlight, () => { const need = state.model === '12' && !KEYBOARD12[state.keyboard].lit; set({ backlight: !state.backlight, ...(need ? { keyboard: 'backlit' } : {}) }); if (need) say('Switched to the backlit keyboard.'); }, 'backlight', 'toggle'], ['Power light', () => state.power, () => set({ power: !state.power }), 'power', 'toggle']], false));
 const HEAVY = 'Realistic works your graphics card hard. Older devices can slow down, and batteries drain faster.';
 { const b = $('button[data-opt=real]'); b.title = HEAVY; b.setAttribute('aria-describedby', 'heavy'); }
 // The warning shows once per visit, however Realistic was turned on

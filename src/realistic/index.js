@@ -10,6 +10,7 @@ import { BEZEL, KEYBOARD, METAL, CARD } from '../options.js';
 import { ACCENT, ACCENT2, drawLegends, drawSwitches } from '../keyboard.js';
 import { boxUV, make, merge, hingeStrip, desk, innards, TILE } from './geometry.js';
 import { random, blasted, pebble, image } from './textures.js';
+import { parts12 } from './parts12.js';
 import { parts16 } from './parts16.js';
 import { poser } from './pose.js';
 import * as S from './shaders.js';
@@ -18,7 +19,7 @@ const ROT = 50 * Math.PI / 180, // turns the room: sofa and floor lamp behind th
   adapted = x => x && 1.25 * x ** .4, // small lights look brighter once the eye is used to the dark
   wait = ms => new Promise(r => setTimeout(r, ms));
 export async function createRealistic(kit, onStatus) {
-  const { renderer, camera, base, lidIn, P, keys, f } = kit, wide = kit.id === '16', gl = renderer.getContext();
+  const { renderer, camera, base, lidIn, P, keys, f } = kit, wide = kit.id !== '13', gl = renderer.getContext();
   if (!renderer.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float') || !gl.getExtension('OES_texture_float_linear')) throw new Error('float targets missing');
   const phone = Math.min(innerWidth, innerHeight) < 600, size = phone ? 1024 : 2048, quad = new FullScreenQuad(null);
   const pass = (m, target) => { const old = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(target); quad.material = m; quad.render(renderer); renderer.setRenderTarget(old); renderer.autoClear = ac; };
@@ -46,13 +47,13 @@ export async function createRealistic(kit, onStatus) {
   const m = (c, r, k = 0) => new THREE.MeshPhysicalMaterial({ color: c, roughness: r, metalness: k, side: THREE.DoubleSide });
   const I = { steel: m('#eeece7', .3, 1), dull: m('#8b8c8c', .42, 1), magnet: m('#f4f3f0', .2, 1), tray: m('#8b8d8f', .6), tape: m('#4b4d50', .42), tape2: m('#606368', .3), foam: m('#0c0d0e', .95), pcb: m('#16241c', .45), chip: m('#101112', .4), gold: m('#d0a050', .28, 1), tan: m('#a08a6c', .5), ribbon: m('#a8692c', .35), pad: m('#8f8878', .35, .8), back: m('#141516', .7) };
   // --- geometry from the studio model
-  const groups = { base: new Map(), lid: new Map() }, put = (g, s, geo) => { const q = groups[g]; q.has(s) ? q.get(s).push(geo) : q.set(s, [geo]); }, other = new Map();
+  const groups = { base: new Map(), lid: new Map(), caps: new Map() }, put = (g, s, geo) => { const q = groups[g]; q.has(s) ? q.get(s).push(geo) : q.set(s, [geo]); }, other = new Map();
   const named = { lid_cover: 'cover', lid_logo: 'logo', lid_bezel: 'bezel', lid_switch_mic: 'bezel', lid_switch_cam: 'bezel', lid_switch_mic_mark: 'relief', lid_switch_cam_mark: 'relief', lid_brk_mic: 'brk', lid_brk_cam: 'brk', base_deck: 'deck', base_touchpad: 'pad', base_power: 'power', base_bottom: 'bottom', base_release_l: 'bottom', base_release_r: 'bottom', base_power_ring: 'ring', card_1: 'card1', card_2: 'card2', card_3: 'card3', card_4: 'card4' };
   const convert = o => { if (!other.has(o)) other.set(o, Object.assign(m('#fff', .5), { color: o.color.clone().multiplyScalar(o === kit.rubber ? .45 : 1), roughness: Math.max(.12, o.roughness), metalness: o.metalness, clearcoat: o.clearcoat || 0 })); return other.get(o); };
   const rect = (x0, x1, z0, z1, y, u, dir) => { const s = dir; return make([x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1], Array(4).fill([0, s, 0]).flat(), u.flat(), Array(4).fill([1, 0, 0, 1]).flat(), s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]); };
-  base.parent.updateMatrixWorld(true); const own = wide && parts16(kit, { slot, mat, grain, canvasTex, put, rect, size, peb, convert, paint, solid: new THREE.MeshStandardMaterial({ color: '#0c0d0e', roughness: .8 }) }), rel = new THREE.Matrix4();
-  for (const [g, root] of [['base', base], ['lid', lidIn]]) {
-    const inv = root.matrixWorld.clone().invert(), away = o => kit.skip.has(o) || wide && Object.values(kit.groups).includes(o) && !o.visible;
+  base.parent.updateMatrixWorld(true); const own = wide && (kit.id === '12' ? parts12 : parts16)(kit, { slot, mat, grain, canvasTex, put, rect, size, peb, convert, paint, solid: new THREE.MeshStandardMaterial({ color: '#0c0d0e', roughness: .8 }) }), rel = new THREE.Matrix4();
+  for (const [g, root] of [['base', base], ['lid', lidIn], ...(kit.capsIn ? [['caps', kit.capsIn]] : [])]) {
+    const inv = root.matrixWorld.clone().invert(), away = o => kit.skip.has(o) || kit.groups && Object.values(kit.groups).includes(o) && !o.visible;
     root.traverse(o => {
       if (!o.isMesh || o.name === 'lid_panel' || o.name === 'lid_hinge_cap' || o.name === 'shell_cap' || o.name === 'gpu_top') return; for (let q = o; q; q = q.parent) if (away(q)) return;
       rel.multiplyMatrices(inv, o.matrixWorld); if (kit.cardIn.some(c => c === o.parent)) rel.premultiply(new THREE.Matrix4().makeTranslation(0, 1.05, 0));
@@ -64,10 +65,10 @@ export async function createRealistic(kit, onStatus) {
   if (!wide) { const xm = (f.x0 + f.x1) / 2, w = (f.x1 - f.x0) / 2, h = f.z1 - f.z0; // key legends: one small sheet per key, split over two maps
     for (const k of keys) for (const i of [0, 1]) { const a = Math.max(k.x0 + .5, i ? xm : -1e9), b = Math.min(k.x1 - .5, i ? 1e9 : xm); if (b - a < .2) continue; const o = f.x0 + i * w, U = x => (x - o) / w, V = z => 1 - (z - f.z0) / h, z0 = k.z0 + .4, z1 = k.z1 - .4; put('base', slot[`legend${i}`], rect(a, b, z0, z1, .055, [[U(a), V(z0)], [U(b), V(z0)], [U(b), V(z1)], [U(a), V(z1)]], 1)); }
     put('base', slot.under, rect(f.x0, f.x1, f.z0, f.z1, -1.74, [[0, 1], [1, 1], [1, 0], [0, 0]], 1)); }
-  { const d = P.lid_display.geometry.boundingBox, q = wide ? 0 : .8; put('lid', slot.screen, rect(d.min.x + q, d.max.x - q, d.min.z + q, d.max.z - q, d.min.y - .05, [[0, 0], [1, 0], [1, 1], [0, 1]], -1)); }
-  const scene = new THREE.Scene(), laptop = new THREE.Group(), lidRoot = new THREE.Group(), baseRoot = new THREE.Group(), lidGeo = new THREE.Group(); lidRoot.add(lidGeo); laptop.add(baseRoot, lidRoot); scene.add(laptop); lidRoot.position.copy(kit.lid.position); lidGeo.position.copy(lidIn.position);
-  const meshes = [], mesh = (parent, g, o) => { const q = new THREE.Mesh(g, o); parent.add(q); meshes.push(q); q.uuid = (parent === lidGeo ? '2' : parent === baseRoot ? '1' : '0') + q.uuid; }; // the generator sorts by uuid: table, base, lid
-  for (const [g, root] of [['base', baseRoot], ['lid', lidGeo]]) for (const [o, l] of groups[g]) mesh(root, merge(l), o);
+  { const d = kit.id === '12' ? kit.picture : P.lid_display.geometry.boundingBox, q = kit.id === '13' ? .8 : 0, up = kit.state().fold === 'tent' ? [[1, 1], [0, 1], [0, 0], [1, 0]] : [[0, 0], [1, 0], [1, 1], [0, 1]]; put('lid', slot.screen, rect(d.min.x + q, d.max.x - q, d.min.z + q, d.max.z - q, d.min.y - .05, up, -1)); }
+  const scene = new THREE.Scene(), laptop = new THREE.Group(), lidRoot = new THREE.Group(), baseRoot = new THREE.Group(), lidGeo = new THREE.Group(), capRoot = new THREE.Group(), capGeo = new THREE.Group(), places = [scene, baseRoot, lidGeo, capGeo], home = q => Math.max(0, places.indexOf(q.parent)); lidRoot.add(lidGeo); capRoot.add(capGeo); laptop.add(baseRoot, lidRoot, capRoot); scene.add(laptop); lidRoot.position.copy(kit.lid.position); lidGeo.position.copy(lidIn.position); if (kit.caps) { capRoot.position.copy(kit.caps.position); capGeo.position.copy(kit.capsIn.position); }
+  const meshes = [], mesh = (parent, g, o) => { const q = new THREE.Mesh(g, o); parent.add(q); meshes.push(q); q.uuid = home(q) + q.uuid; }; // the generator sorts by uuid: table, base, lid, hinge caps
+  for (const [g, root] of [['base', baseRoot], ['lid', lidGeo], ['caps', capGeo]]) for (const [o, l] of groups[g]) mesh(root, merge(l), o);
   for (const [g, o] of desk(slot.desk, m)) mesh(scene, g, o);
   scene.environment = first.env; scene.background = first.bg.texture; scene.environmentRotation.y = scene.backgroundRotation.y = ROT;
   // --- path tracer
@@ -83,19 +84,20 @@ export async function createRealistic(kit, onStatus) {
   const blend = !!gl.getExtension('EXT_float_blend'); full.alpha = low.alpha = !blend;
   const target3 = float => { const t = new THREE.WebGLRenderTarget(4, 4, { count: float ? 3 : 2, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: float }); if (float) t.textures[1].type = THREE.FloatType; else for (const x of t.textures) x.minFilter = x.magFilter = THREE.LinearFilter; return t; };
   let G = [target3(true), target3(true)], L = [rt(4, 4), rt(4, 4)], H = [rt(4, 4), rt(4, 4)]; const lowG = target3(true), seeded = target3(false), res = S.resolve(), acc = S.accumulate(), pre = S.present(), sow = S.seed(), skyM = S.guideSky(), skyQ = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), skyM); skyQ.frustumCulled = false; const skyS = new THREE.Scene(); skyS.add(skyQ); skyM.uniforms.map.value = first.bg.texture; for (const x of [acc, pre, sow]) x.uniforms.still && (x.uniforms.still.value = full.target.texture);
-  const white = new THREE.Color('#fff'), guides = meshes.map((q, i) => { const g = S.guide(), slotted = q.material; g.uniforms.id.value = (q.parent === lidGeo ? 2 : q.parent === baseRoot ? 1 : 0) * 128 + i % 127 + 1; return { q, o: slotted, g, key: null, changed: false }; });
+  const white = new THREE.Color('#fff'), guides = meshes.map((q, i) => { const g = S.guide(), slotted = q.material; g.uniforms.id.value = home(q) * 128 + i % 127 + 1; return { q, o: slotted, g, key: null, changed: false }; });
   // how many frames of light to keep: long on matte surfaces, short where reflections move
   const span = o => o.transmission > .5 ? 14.5 : o.metalness > .5 ? 14 : o.roughness < .3 ? 9 : 32;
   function syncGuides() { let any = false; for (const x of guides) { const { o, g } = x, q = g.uniforms; o.transmission > .5 ? q.color.value.copy(o.attenuationColor).lerp(white, .25) : q.color.value.copy(o.color); q.emissive.value.copy(o.emissive).multiplyScalar(o.emissiveIntensity); q.map.value = o.map; q.emissiveMap.value = o.emissiveMap; q.flags.value.set(o.map ? 1 : 0, o.emissiveMap ? 1 : 0, o.transparent ? o.opacity : 1); const key = [o.color.getHex(), o.transmission, o.attenuationColor.getHex(), o.roughness, o.metalness, o.opacity, !!o.map].join(); if (x.key !== null && x.key !== key) x.changed = any = true; x.key = key; } return any; }
-  let max = phone ? 200 : 320, state = null, gone = false, active = false, mode = 'move', need = true, lastMove = 0, scale = phone ? .3 : .45, fence = null, sent = 0, onDone = null, shown = 0,  moved = [1], timer = 0, lidDeg = null, flipped = null, ready = false, stats = { refit: 0, builds: 0, moves: [], passMs: 0, compile: 0 }, passStart = 0, stopped = false, status = null, slow = false;
+  let max = phone ? 200 : 320, state = null, gone = false, active = false, mode = 'move', need = true, lastMove = 0, scale = phone ? .3 : .45, fence = null, sent = 0, onDone = null, shown = 0,  moved = [1], timer = 0, lidDeg = null, flipped = null, stood = null, ready = false, stats = { refit: 0, builds: 0, moves: [], passMs: 0, compile: 0 }, passStart = 0, stopped = false, status = null, slow = false;
   const say = t => { if (t !== status) { status = t; onStatus(t); } };
   function pose() { // hinge angle, and upside down with the lid closed for the underside view
-    const flip = state.view === 'underside', deg = flip ? 0 : kit.lidDeg(); if (deg === lidDeg && flip === flipped) return false; moved = flip !== flipped ? [0, 1] : [1]; lidDeg = deg; flipped = flip; lidRoot.rotation.x = -deg * Math.PI / 180;
+    const flip = state.view === 'underside', deg = flip ? 0 : kit.lidDeg(); const at = kit.follow && !flip ? [...kit.root.position.toArray(), ...kit.root.quaternion.toArray()].join() : ''; if (deg === lidDeg && flip === flipped && at === stood) return false; moved = flip !== flipped || at !== stood ? kit.caps ? [0, 1, 2] : [0, 1] : kit.caps ? [1, 2] : [1]; lidDeg = deg; flipped = flip; stood = at; lidRoot.rotation.x = -deg * Math.PI / 180;
+    if (kit.follow) { if (flip) { lidRoot.position.copy(kit.lidRest); capRoot.rotation.x = 0; } else { lidRoot.position.copy(kit.lid.position); capRoot.rotation.copy(kit.caps.rotation); laptop.position.copy(kit.root.position); laptop.quaternion.copy(kit.root.quaternion); scene.updateMatrixWorld(true); return true; } }
     const r = kit.rest(state); laptop.rotation.set(flip ? 0 : r.tilt, 0, flip ? Math.PI : 0); laptop.position.set(0, flip ? r.flipped : r.y, 0); scene.updateMatrixWorld(true); return true;
   }
   const size2 = new THREE.Vector2();
   function sizes() { const c = renderer.domElement, w = c.clientWidth || 1, h = c.clientHeight || 1, cap = phone ? 5e5 : 1.7e6, d = Math.min(devicePixelRatio || 1, 1.5), k = Math.min(d, Math.sqrt(cap / (w * h))); return { w, h, k }; }
-  const eye = new THREE.PerspectiveCamera(), prev = { vp: new THREE.Matrix4(), m: [0, 1, 2].map(() => new THREE.Matrix4()), valid: false }, now_ = { vp: new THREE.Matrix4(), m: [0, 1, 2].map(() => new THREE.Matrix4()) }; eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false; let tick = 0, resting = 0, glossy = 0;
+  const eye = new THREE.PerspectiveCamera(), prev = { vp: new THREE.Matrix4(), m: [0, 1, 2, 3].map(() => new THREE.Matrix4()), valid: false }, now_ = { vp: new THREE.Matrix4(), m: [0, 1, 2, 3].map(() => new THREE.Matrix4()) }; eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false; let tick = 0, resting = 0, glossy = 0;
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
   /** The view with one shared subpixel offset for the whole image. */
   function aim(w, h, i) { eye.matrixWorld.copy(camera.matrixWorld); eye.matrixWorldInverse.copy(camera.matrixWorldInverse); eye.projectionMatrix.copy(camera.projectionMatrix); eye.projectionMatrix.elements[8] += (halton(i, 2) - .5) * 2 / w; eye.projectionMatrix.elements[9] += (halton(i, 3) - .5) * 2 / h; eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert(); return eye; }
@@ -117,12 +119,12 @@ export async function createRealistic(kit, onStatus) {
     let light = L[0].texture, color = H[0].texture; const n = passes(); if (n && prev.valid) { const q = sow.uniforms; q.still.value = full.target.texture; q.hl.value = light; q.hc.value = color; q.ga.value = G[0].textures[0]; q.gc.value = G[0].textures[2]; q.count.value = n; pass(sow, seeded); [light, color] = seeded.textures; }
     if (syncGuides()) glossy = 3; if (lowG.width !== lw || lowG.height !== lh) lowG.setSize(lw, lh); drawGuide(lowG); const q = acc.uniforms; q.lvp.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
     G.reverse(); aim(W, Hh, tick); drawGuide(G[0]); for (const x of guides) x.changed = false;
-    now_.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); now_.m[1].copy(baseRoot.matrixWorld); now_.m[2].copy(lidGeo.matrixWorld); for (const i of [1, 2]) q.motion.value[i].copy(now_.m[i]).invert().premultiply(prev.m[i]);
+    now_.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); now_.m[1].copy(baseRoot.matrixWorld); now_.m[2].copy(lidGeo.matrixWorld); now_.m[3].copy(capGeo.matrixWorld); for (const i of [1, 2, 3]) q.motion.value[i].copy(now_.m[i]).invert().premultiply(prev.m[i]);
     const same = prev.valid && !glossy && now_.vp.elements.every((x, i) => Math.abs(x - prev.vp.elements[i]) < 1e-9) && !swing; resting = same ? resting + 1 : 0;
     q.low.value = low.target.texture; [q.la.value, q.lb.value, q.lc.value] = lowG.textures; [q.ga.value, q.gb.value, q.gc.value] = G[0].textures; q.pb.value = G[1].textures[1]; q.pc.value = G[1].textures[2]; q.hl.value = light;
     q.invP.value.copy(eye.projectionMatrixInverse); q.cam.value.copy(camera.matrixWorld); q.vp.value.copy(now_.vp); q.pvp.value.copy(prev.vp); q.rest.value = same ? 1 : 0; q.fresh.value = prev.valid ? 0 : 1; q.gloss.value = glossy ? 1.5 : 99; if (glossy) glossy--;
     L.reverse(); pass(acc, L[0]); const c = res.uniforms; c.hl.value = L[0].texture; [c.ga.value, c.gb.value, c.gc.value] = G[0].textures; c.hc.value = color; c.motion.value = q.motion.value; for (const k of ['invP', 'cam', 'vp', 'pvp', 'rest', 'fresh']) c[k].value = q[k].value; c.keep.value = same ? 1 / Math.min(24, 8 + resting) : .14; H.reverse(); pass(res, H[0]);
-    prev.vp.copy(now_.vp); for (const i of [1, 2]) prev.m[i].copy(now_.m[i]); prev.valid = true;
+    prev.vp.copy(now_.vp); for (const i of [1, 2, 3]) prev.m[i].copy(now_.m[i]); prev.valid = true;
     need = false; mode = 'move'; show(); if (!ready) { ready = true; stats.compile = performance.now() - stats.t0; say('Rendering 0 %'); }
     mark(ms => { stats.moves.push([performance.now(), ms]); if (stats.moves.length > 400) stats.moves.shift(); const want = Math.sqrt((swing ? 80 : 95) / Math.max(ms, 8)); scale = Math.min(phone ? .5 : .75, Math.max(phone ? .22 : .28, scale * Math.min(1.25, Math.max(.6, want)))); });
   }
@@ -170,7 +172,7 @@ export async function createRealistic(kit, onStatus) {
   apply(kit.state()); lidDeg = null; const keepView = state.view; state = { ...state, view: 'front' }; pose(); state = { ...state, view: keepView };
   const builder = await bvhBuilder(); pt.setBVHWorker(builder); stats.t0 = performance.now(); await pt.setSceneAsync(scene, camera); builder.dispose(); stats.builds = 1; stats.bvh = performance.now() - stats.t0;
   const count = pt._generator.generate.bind(pt._generator); pt._generator.generate = (...a) => { const b = pt._generator.bvh, r = count(...a); if (r.bvh !== b) stats.builds++; return r; };
-  mover = poser(renderer, pt, shader, [baseRoot, lidGeo].map(g => meshes.filter(q => q.parent === g))); full.update(); full.reset(); if (pose()) refit();
+  mover = poser(renderer, pt, shader, [baseRoot, lidGeo, ...(kit.caps ? [capGeo] : [])].map(g => meshes.filter(q => q.parent === g))); full.update(); full.reset(); if (pose()) refit();
   return {
     check: () => mover.check(),
     /** Frees everything on the graphics chip. The studio model keeps its own geometry and textures. */

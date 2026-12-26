@@ -1,15 +1,16 @@
-"""Which CAD files and parts make up each laptop. MODEL=13 (default) or MODEL=16."""
+"""Which CAD files and parts make up each laptop. MODEL=13 (default), MODEL=12 or MODEL=16."""
 import os, re, zipfile
 MODEL = os.environ.get('MODEL', '13')
 OUT = 'cad/out' if MODEL == '13' else f'cad/out/{MODEL}'
 # (file, zip it comes from, labels to skip, labels to keep)
 SOURCES = {
+    '12': [('cad/Framework_Laptop_12_CAD.stp', None, None, None)],
     '13': [('cad/Framework_Laptop_13_CAD.stp', None, None, None)],
     # The graphics module file repeats the whole laptop, so only its own parts are taken from it.
     '16': [('cad/out/16/Framework_16_all_UMA_asm_0408.stp', 'cad/Framework_Laptop_16_Shell_CAD.zip', None, None),
            ('cad/out/16/Framework_16_all_DIS_asm_0408.stp', 'cad/Framework_Laptop_16_Graphics_CAD.zip', 'FRONT_FOOT', 'IFW70_ID_D_MXM')],
 }[MODEL]
-COARSE = {'13': 'D_COVER_REFER_2', '16': 'IFW70_ID_D_DDOOR'}[MODEL]
+COARSE = {'12': 'MESH_', '13': 'D_COVER_REFER_2', '16': 'IFW70_ID_D_DDOOR'}[MODEL]
 def tolerance(label):
     """Linear (mm) and angular (rad) deflection. Fields of tiny holes and slots get fewer segments."""
     if COARSE in label: return .12, .45

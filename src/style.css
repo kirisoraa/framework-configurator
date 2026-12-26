@@ -93,3 +93,4 @@ footer{font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding
  button,#acts>button,#models button,.slots button{min-height:44px}.seg button{min-height:42px}.sw button{width:44px;height:44px}#msg button{min-height:40px;margin:-10px 0}
 }
 @media(max-width:360px){.seg button{font-size:13px;padding:0 2px}#more{padding:0 12px;font-size:13px}#more span{display:none}.flip button{gap:5px}#models button{font-size:13px}}
+.slots.pairs{display:grid;grid-template-columns:1fr 1fr}

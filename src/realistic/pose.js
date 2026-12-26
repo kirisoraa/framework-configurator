@@ -1,4 +1,4 @@
-// Moves the lid (or the whole laptop) inside the merged path tracing buffers. Only touched vertices, BVH nodes and texture rows are updated.
+// Moves the lid, the hinge caps or the whole laptop inside the merged path tracing buffers. Only touched vertices, BVH nodes and texture rows are updated.
 import * as THREE from 'three';
 const STRIDE = 8; // 32-bit words per BVH node
 export function poser(renderer, pt, shader, groups) {

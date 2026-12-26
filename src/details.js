@@ -64,12 +64,12 @@ export function drawSpill() {
 // Hole axes and wall spans from the r 2.5 mm cylinders in the bottom cover. t is the distance along dir from the origin point; the wall runs from inner to outer.
 export const HOLES = [[-139, -9.237, 4.143, -.9684, -.2496, -2.16, -1.454], [139, -9.237, 4.143, -.9684, -.2496, -2.16, -1.454], [0, -11.561, 18.771, -.9968, -.0797, -2.186, -1.526], [-131.6, 0, 211.6, -1, 0, 9.75, 10.35], [131.6, 0, 211.6, -1, 0, 9.75, 10.35]]
   .map(([x, y, z, dy, dz, inner, outer]) => ({ p: new THREE.Vector3(x, y, z), dir: new THREE.Vector3(0, dy, dz).normalize(), inner, outer }));
-export function screws(metal, dark) {
+export function screws(metal, dark, holes = HOLES) {
   const lobes = new THREE.Path(); for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2, r = .74 + .13 * Math.cos(6 * a); lobes[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
   const face = new THREE.Shape(); face.absarc(0, 0, 2.05, 0, Math.PI * 2); face.holes.push(lobes);
   const head = new THREE.ExtrudeGeometry(face, { depth: .3, bevelEnabled: true, bevelSize: .12, bevelThickness: .12, bevelSegments: 3, curveSegments: 48 }).translate(0, 0, -.42); // top at z = 0
   const floor = new THREE.CylinderGeometry(2.6, 2.6, .1, 48).rotateX(Math.PI / 2), socket = new THREE.CircleGeometry(1.1, 32);
-  return HOLES.map((h, i) => {
+  return holes.map((h, i) => {
     const g = new THREE.Group(), top = h.outer - .06; g.name = `screw_${i + 1}`; g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), h.dir); g.rotateZ(i * 1.1); g.position.copy(h.p).addScaledVector(h.dir, top);
     const a = new THREE.Mesh(head, metal), b = new THREE.Mesh(floor, dark), c = new THREE.Mesh(socket, dark); a.name = 'head'; b.position.z = h.inner - top - .06; c.position.z = -.36; g.add(a, b, c); g.userData = { hole: h, top }; return g;
   });

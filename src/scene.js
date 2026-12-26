@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { HorizontalBlurShader } from 'three/examples/jsm/shaders/HorizontalBlurShader.js';
 import { VerticalBlurShader } from 'three/examples/jsm/shaders/VerticalBlurShader.js';
+import { laptop12 } from './laptop12.js';
 import { laptop13 } from './laptop13.js';
 import { laptop16 } from './laptop16.js';
 
@@ -28,10 +29,11 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
   const aniso = renderer.capabilities.getMaxAnisotropy(), tex = (c, srgb = true) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t; };
   await Promise.all([document.fonts.load('400 20px "Open Sans"'), document.fonts.ready]);
   // --- laptops, each built when it is first shown
-  const make = { 13: laptop13, 16: laptop16 }, built = {}, build = id => built[id] ??= make[id]({ tex, small: Math.min(innerWidth, innerHeight) < 600, maxT: renderer.capabilities.maxTextureSize }).catch(e => { delete built[id]; throw e; });
+  const make = { 12: laptop12, 13: laptop13, 16: laptop16 }, built = {}, build = id => built[id] ??= make[id]({ tex, small: Math.min(innerWidth, innerHeight) < 600, maxT: renderer.capabilities.maxTextureSize }).catch(e => { delete built[id]; throw e; });
   let L = null;
   // --- light and shadow
   const sun = new THREE.DirectionalLight('#fff', 1); sun.castShadow = true; sun.shadow.mapSize.setScalar(innerWidth < 860 ? 2048 : 4096); Object.assign(sun.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 50, far: 1200 }); sun.shadow.radius = 5; sun.shadow.blurSamples = 16; sun.shadow.bias = -.0006; sun.shadow.normalBias = .6; scene.add(sun, sun.target); sun.target.position.set(0, 30, 90);
+  const fill = new THREE.DirectionalLight('#fff', 0); scene.add(fill, fill.target); // for painted cases: lights the sides the main light does not reach, so every color can be judged
   const contact = contactShadow(renderer, scene);
   // --- state
   let st = null, want = null, dirty = true, lidDeg = 110, lidTo = 110, tween = null;
@@ -47,7 +49,7 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
     if (!old || old.light !== s.light) { scene.background = new THREE.Color(mood.bg); scene.environment = env(s.light); L.amb.value = { studio: 1, night: .3 }[s.light]; sun.color.set(mood.sun[0]); sun.intensity = mood.sun[1]; sun.position.set(...mood.sun[2]); contact.strength(mood.shadow); renderer.shadowMap.needsUpdate = true; }
     if (!old || old.keyboard !== s.keyboard) renderer.shadowMap.needsUpdate = true;
     if (!old || L.kit.layout(old) !== L.kit.layout(s)) stale();
-    if (!old) setLid(s.lid, true); else if (s.lid !== lidTo) { const was = lidTo < 20; setLid(s.lid); if (s.view === 'front' && was !== lidTo < 20) view('front'); }
+    const deg = L.angle?.(s) ?? s.lid; if (!old) setLid(deg, true); else if (deg !== lidTo || old.fold !== s.fold) { const was = lidTo < 20; setLid(deg); if (s.view === 'front' && (was !== lidTo < 20 || old.fold !== s.fold)) view('front'); }
     mode(old); dirty = true;
   }
   function setLid(deg, now) { lidTo = deg; if (now || reduced()) { lidDeg = deg; poseLid(); } dirty = true; }
@@ -57,10 +59,10 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
   function sees(part, left) {
     if (!L) return true; if (tracing() && st.view === 'underside') return part === 'bottom'; if (part === 'bottom') return camera.position.y < -40;
     const lid = L.lidIn; lid.updateWorldMatrix(true, false); const at = lid.localToWorld(new THREE.Vector3(0, 0, 110)), out = new THREE.Vector3(0, 1, 0).transformDirection(lid.matrixWorld), k = camera.position.clone().sub(at).normalize().dot(out);
-    if (part === 'top') return k > .2; if (camera.position.y < 10) return false; if (part === 'cards') return left === undefined || (camera.position.x < -60) === left && Math.abs(camera.position.x) > 60; return lidTo >= 20 && k < -.1;
+    if (part === 'top') return k > .2; if (L.front?.(st)) return part === 'hinge'; if (camera.position.y < 10) return false; if (part === 'cards') return left === undefined || (camera.position.x < -60) === left && Math.abs(camera.position.x) > 60; return lidTo >= 20 && k < -.1;
   }
   function view(name, now, mirror) {
-    let [d, t, dist] = (tracing() ? L.deskViews : L.views)[name === 'front' && lidTo < 20 ? 'closed' : name]; if (mirror !== undefined && d[0] < 0 !== mirror) { d = [-d[0], d[1], d[2]]; t = [-t[0], t[1], t[2]]; } const a = camera.aspect, k = Math.max(1, 1.3 / a), to = new THREE.Vector3(...t), pos = new THREE.Vector3(...d).normalize().multiplyScalar(dist * k).add(to);
+    let [d, t, dist] = (tracing() ? L.deskViews : L.views)[name !== 'front' ? name : lidTo < 20 ? 'closed' : L.front?.(st) || 'front']; if (mirror !== undefined && d[0] < 0 !== mirror) { d = [-d[0], d[1], d[2]]; t = [-t[0], t[1], t[2]]; } const a = camera.aspect, k = Math.max(1, 1.3 / a), to = new THREE.Vector3(...t), pos = new THREE.Vector3(...d).normalize().multiplyScalar(dist * k).add(to);
     controls.maxDistance = 1500 * k;
     if (now || reduced()) { tween = null; camera.position.copy(pos); controls.target.copy(to); controls.update(); }
     else { const s0 = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)), s1 = new THREE.Spherical().setFromVector3(pos.clone().sub(to)); let dt = s1.theta - s0.theta; dt = Math.atan2(Math.sin(dt), Math.cos(dt)); tween = { t: 0, s0, s1, dt, a: controls.target.clone(), b: to }; }
@@ -82,6 +84,7 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
   const draw = () => {
     if (tracing()) { real_.present(); dirty = false; return; }
     const below = camera.position.y < 0; scene.environmentRotation.x = below ? Math.PI : 0; scene.environmentIntensity = below ? .88 : 1; // move the softboxes below the laptop for the underside
+    if (L.fill) { fill.target.position.copy(controls.target); fill.position.copy(camera.position); const away = 1 - Math.max(0, camera.position.clone().sub(controls.target).normalize().dot(sun.position.clone().sub(sun.target.position).normalize())); fill.intensity = L.fill[st.light] * THREE.MathUtils.smoothstep(away, .15, .9) * (camera.position.y < 0 ? .6 : 1); } else fill.intensity = 0;
     if (contact.stale) { contact.update(); }
     renderer.render(scene, camera); dirty = false;
   };

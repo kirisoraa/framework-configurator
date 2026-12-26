@@ -22,8 +22,8 @@ const SHARP = `vec3 sharp(sampler2D t,vec2 uv,vec2 sz){vec2 p=uv*sz,c=floor(p-.5
 vec3 s=textureLod(t,vec2(b.x,a.y),0.).rgb*w12.x*w0.y+textureLod(t,vec2(a.x,b.y),0.).rgb*w0.x*w12.y+textureLod(t,b,0.).rgb*w12.x*w12.y+textureLod(t,vec2(d.x,b.y),0.).rgb*w3.x*w12.y+textureLod(t,vec2(b.x,d.y),0.).rgb*w12.x*w3.y;return s/(w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y);}`;
 const M4 = () => u(new THREE.Matrix4());
 /** One step of temporal accumulation at output resolution. Nothing here averages over neighbouring surfaces: new light comes from the matching traced pixels, old light from where the same surface point was in the last frame. */
-export const accumulate = () => raw({ low: u(null), la: u(null), lb: u(null), lc: u(null), ga: u(null), gb: u(null), gc: u(null), pb: u(null), pc: u(null), hl: u(null), invP: M4(), cam: M4(), vp: M4(), pvp: M4(), lvp: M4(), motion: u([0, 1, 2].map(() => new THREE.Matrix4())), rest: u(0), fresh: u(1), gloss: u(99) }, `precision highp float;out vec4 oL;in vec2 vUv;
-uniform sampler2D low,la,lb,lc,ga,gb,gc,pb,pc,hl;uniform mat4 invP,cam,vp,pvp,lvp,motion[3];uniform float rest,fresh,gloss;
+export const accumulate = () => raw({ low: u(null), la: u(null), lb: u(null), lc: u(null), ga: u(null), gb: u(null), gc: u(null), pb: u(null), pc: u(null), hl: u(null), invP: M4(), cam: M4(), vp: M4(), pvp: M4(), lvp: M4(), motion: u([0, 1, 2, 3].map(() => new THREE.Matrix4())), rest: u(0), fresh: u(1), gloss: u(99) }, `precision highp float;out vec4 oL;in vec2 vUv;
+uniform sampler2D low,la,lb,lc,ga,gb,gc,pb,pc,hl;uniform mat4 invP,cam,vp,pvp,lvp,motion[4];uniform float rest,fresh,gloss;
 float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 vec2 uvOf(vec4 p){return p.xy/p.w*.5+.5;}
 ${SHARP}
@@ -48,7 +48,7 @@ else if(n>0.)oL=vec4(h,n);else if(aw>0.)oL=vec4(min(any_/aw,vec3(4.)),.03);else 
 /** Shared by display and seeding: how much of the full resolution result to use, by sample count. A traced pixel of the moving image is worth more than one raw sample, because its highlights are limited. */
 const share = 'float share(float still,float hist){if(still<.5)return 0.;float k=2.2*hist*(1.-smoothstep(30.,80.,still));return still/(still+k);}\nfloat held(sampler2D t,ivec2 p){float m=0.;ivec2 S=textureSize(t,0)-1;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)m=max(m,texelFetch(t,clamp(p+ivec2(x,y),ivec2(0),S),0).a);return m;}';
 /** Puts color and light together and antialiases over time: every frame looks through another point of the pixel. */
-export const resolve = () => raw({ hl: u(null), ga: u(null), gb: u(null), gc: u(null), hc: u(null), invP: M4(), cam: M4(), vp: M4(), pvp: M4(), motion: u(null), rest: u(0), fresh: u(1), keep: u(.12) }, `precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D hl,ga,gb,gc,hc;uniform mat4 invP,cam,vp,pvp,motion[3];uniform float rest,fresh,keep;
+export const resolve = () => raw({ hl: u(null), ga: u(null), gb: u(null), gc: u(null), hc: u(null), invP: M4(), cam: M4(), vp: M4(), pvp: M4(), motion: u(null), rest: u(0), fresh: u(1), keep: u(.12) }, `precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D hl,ga,gb,gc,hc;uniform mat4 invP,cam,vp,pvp,motion[4];uniform float rest,fresh,keep;
 vec2 uvOf(vec4 p){return p.xy/p.w*.5+.5;}
 vec3 soft(vec3 c){return c/(1.+max(c.r,max(c.g,c.b)));}vec3 hard(vec3 c){return c/max(1.-max(c.r,max(c.g,c.b)),.02);}
 ${SHARP}

@@ -36,20 +36,21 @@ export const NUMPAD = [
 ];
 /** Lays the colors of a per-key RGB wave over everything that is drawn. */
 export function rainbow(c) { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const g = o.getContext('2d'), w = g.createLinearGradient(0, 0, c.width, c.height * .5); g.drawImage(c, 0, 0); for (let i = 0; i <= 12; i++) w.addColorStop(i / 12, `hsl(${(330 + i * 27) % 360} 95% 60%)`); g.globalCompositeOperation = 'multiply'; g.fillStyle = w; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(c, 0, 0); return o; }
-export function drawLegends(keys, px, layout = LAYOUT) {
+/** word: size of words such as shift. space: whether the space bar has the backlight symbol. */
+export function drawLegends(keys, px, layout = LAYOUT, { word = 3.4, space = true } = {}) {
   const f = field(keys), [c, g] = sheet(f, px); g.fillStyle = g.strokeStyle = '#fff'; g.textBaseline = 'alphabetic';
   const txt = (t, x, y, s, al = 'left') => { g.font = `400 ${s}px "Open Sans"`; g.textAlign = al; g.fillText(t, x, y); };
   for (const k of keys) {
     const l = layout[k.r]?.[k.c]; if (!l) continue; const { x0, x1, z0, z1 } = k, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ix = x0 + 2.6;
     if (k.pad) { numpadKey(g, l, k); continue; }
-    if (l.esc) { txt('esc', ix, z0 + 5.6, 3.4); txt('fn lock', x1 - 1.6, z1 - 2, 2.05, 'right'); }
-    if (l.del) { txt('del', x1 - 2.2, z0 + 5.6, 3.4, 'right'); txt('insert', x0 + 1.8, z1 - 2, 2.05); }
+    if (l.esc) { txt('esc', ix, z0 + 5.6, word); txt('fn lock', x1 - 1.6, z1 - 2, 2.05, 'right'); }
+    if (l.del) { txt('del', x1 - 2.2, z0 + 5.6, word, 'right'); txt('insert', x0 + 1.8, z1 - 2, 2.05); }
     if (l.i) { icon(g, l.i, cx, z0 + 4.8); txt(l.n, x1 - 1.5, z1 - 2, 1.95, 'right'); }
     if (l.c) txt(l.c, ix, z0 + 6, 4.9);
     if (l.d) { const [a, b] = l.d; txt(a, ix, z0 + 5.6, 4.3); txt(b, ix, z1 - 3, 4.3); }
-    if (l.w) l.al === 'r' ? txt(l.w, x1 - 2.4, cz + 1.1, 3.4, 'right') : txt(l.w, ix, cz + 1.1, 3.4);
+    if (l.w) l.al === 'r' ? txt(l.w, x1 - 2.4, cz + 1.1, word, 'right') : txt(l.w, ix, cz + 1.1, word);
     if (l.fw) gear(g, cx, cz, 1.85, 6, .3, 1.2);
-    if (l.space) { const x = x0 + 6, y = cz + .9; g.lineWidth = .28; g.beginPath(); g.moveTo(x - 2.6, y + .8); g.lineTo(x + 2.6, y + .8); g.stroke(); for (const a of [-1.2, -.6, 0, .6, 1.2]) { g.beginPath(); g.moveTo(x + Math.sin(a) * 1.2, y - Math.cos(a) * 1.2 + .3); g.lineTo(x + Math.sin(a) * 2.2, y - Math.cos(a) * 2.2 + .3); g.stroke(); } }
+    if (l.space && space) { const x = x0 + 6, y = cz + .9; g.lineWidth = .28; g.beginPath(); g.moveTo(x - 2.6, y + .8); g.lineTo(x + 2.6, y + .8); g.stroke(); for (const a of [-1.2, -.6, 0, .6, 1.2]) { g.beginPath(); g.moveTo(x + Math.sin(a) * 1.2, y - Math.cos(a) * 1.2 + .3); g.lineTo(x + Math.sin(a) * 2.2, y - Math.cos(a) * 2.2 + .3); g.stroke(); } }
     if (l.a) {
       const half = l.a === 'up' || l.a === 'down', x = half ? cx - 1.7 : cx, y = half ? cz : cz - .3; g.save(); g.translate(x, y); g.rotate({ right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[l.a]); tri(g, -.6, 0, 1.25, 1.9); g.restore();
       half ? txt(l.t, cx + .6, cz + .6, 2.2) : txt(l.t, cx, cz + 3.3, 2.2, 'center');
