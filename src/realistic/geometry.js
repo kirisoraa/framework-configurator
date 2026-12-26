@@ -89,21 +89,12 @@ export function cutMark(src, face_, depth = .1, bevel = .04) {
   const g = o => make(o.P, o.N, o.U, o.T, o.I); return { rest, face: g(face), floor: g(floor) };
 }
 
-// --- desk: one oak top with the grain running left to right, and a few things that belong on it
-/** Returns [geometry, material] pairs. The top is at height 0. */
-export function desk(oak, m) {
-  const list = [], add = (g, o, x = 0, y = 0, z = 0, turn = 0) => list.push([boxUV(g, new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z)), o]);
-  { const L = 1200, D = 700, H = 26, S = 1220, g = new RoundedBoxGeometry(L, H, D, 3, 2.5), p = g.attributes.position, n = g.attributes.normal, U = [], T = [];
-    for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), front = Math.abs(n.getZ(k)) > .7, s = Math.sign(front ? n.getZ(k) : n.getY(k)) || 1; U.push(.5 + (front ? s * D / 2 - s * (y - H / 2) : z) / S, .5 + x / S); front ? T.push(0, -s, 0, 1) : T.push(0, 0, 1, s); }
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); g.setAttribute('tangent', new THREE.BufferAttribute(new Float32Array(T), 4)); if (!g.index) g.setIndex([...Array(p.count).keys()]); g.translate(0, -H / 2, 60); list.push([g, oak]); }
-  // mug with coffee
-  { const glaze = m('#dcd8cf', .28), x = -292, z = -96, wall = [[0, 0], [33, 0], [36, 1.2], [38.6, 5], [40.5, 14], [41, 40], [41, 90], [40.6, 92.4], [39.4, 93.4], [38.2, 92.6], [37.8, 90], [37.6, 60], [37.2, 14], [34, 7], [0, 6]].map(q => new THREE.Vector2(...q)); add(new THREE.LatheGeometry(wall, 72), glaze, x, 0, z);
-    const path = new THREE.CatmullRomCurve3([[38, 78], [52, 79], [64, 70], [67, 52], [61, 33], [49, 22], [38, 19]].map(([a, b]) => new THREE.Vector3(a, b, 0))); add(new THREE.TubeGeometry(path, 40, 5, 14).scale(1, 1, 1.25), glaze, x, 0, z, 3.6); add(new THREE.CylinderGeometry(37.4, 37.4, .4, 64), m('#1b0d06', .06), x, 80, z); }
-  // notebook, its elastic band and a pencil
-  { const x = 300, z = 10, t = -.2, put = (g, o, a, y, b) => { const c = Math.cos(t), s = Math.sin(t); add(g, o, x + a * c + b * s, y, z - a * s + b * c, t); }, cover = m('#34424a', .62), paper = m('#e9e3d4', .85);
-    put(new RoundedBoxGeometry(148, 2.2, 210, 2, .9), cover, 0, 1.1, 0); put(new THREE.BoxGeometry(143, 9.6, 204), paper, 1, 7, 0); put(new RoundedBoxGeometry(148, 2.2, 210, 2, .9), cover, 0, 12.9, 0); put(new RoundedBoxGeometry(4, 11.8, 210, 2, 1.6), cover, -72, 7, 0); put(new RoundedBoxGeometry(6, 14.6, 211, 1, .5), m('#1c2327', .8), 58, 7, 0);
-    const pencil = (a, b, r0, r1, from, o, seg) => add(new THREE.CylinderGeometry(r0, r1, b - a, seg).rotateX(Math.PI / 2).translate(0, 0, (a + b) / 2), o, x + from[0], 14 + 3.6, z + from[1], .55); const at = [-28, -8]; pencil(-70, 78, 3.7, 3.7, at, m('#c99a2e', .4), 6); pencil(78, 94, .9, 3.7, at, m('#d9b88a', .7), 18); pencil(94, 98, .2, .9, at, m('#2a2b2d', .4), 12); pencil(-80, -70, 3.8, 3.8, at, m('#b9bbbd', .3, 1), 24); pencil(-90, -80, 3.6, 3.6, at, m('#c97f79', .8), 24); }
-  return list;
+// --- desk: one oak top with the grain running left to right, and nothing on it but the laptop
+/** The top is at height 0. */
+export function desk() {
+  const L = 1200, D = 700, H = 26, S = 1220, g = new RoundedBoxGeometry(L, H, D, 3, 2.5), p = g.attributes.position, n = g.attributes.normal, U = [], T = [];
+  for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), front = Math.abs(n.getZ(k)) > .7, s = Math.sign(front ? n.getZ(k) : n.getY(k)) || 1; U.push(.5 + (front ? s * D / 2 - s * (y - H / 2) : z) / S, .5 + x / S); front ? T.push(0, -s, 0, 1) : T.push(0, 0, 1, s); }
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); g.setAttribute('tangent', new THREE.BufferAttribute(new Float32Array(T), 4)); if (!g.index) g.setIndex([...Array(p.count).keys()]); return g.translate(0, -H / 2, 60);
 }
 
 // --- parts behind translucent bezels, closed-lid coordinates, seen from -y. The bezel ends at y 1.6, the back plate starts at 3.4.

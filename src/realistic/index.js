@@ -13,6 +13,7 @@ import { random, blasted, pebble, image } from './textures.js';
 import { parts12 } from './parts12.js';
 import { parts16 } from './parts16.js';
 import { poser } from './pose.js';
+import { tune, pack, sync } from './tracer.js';
 import * as S from './shaders.js';
 
 const ROT = 50 * Math.PI / 180, // turns the room: sofa and floor lamp behind the laptop, window to the right
@@ -69,18 +70,12 @@ export async function createRealistic(kit, onStatus) {
   const scene = new THREE.Scene(), laptop = new THREE.Group(), lidRoot = new THREE.Group(), baseRoot = new THREE.Group(), lidGeo = new THREE.Group(), capRoot = new THREE.Group(), capGeo = new THREE.Group(), places = [scene, baseRoot, lidGeo, capGeo], home = q => Math.max(0, places.indexOf(q.parent)); lidRoot.add(lidGeo); capRoot.add(capGeo); laptop.add(baseRoot, lidRoot, capRoot); scene.add(laptop); lidRoot.position.copy(kit.lid.position); lidGeo.position.copy(lidIn.position); if (kit.caps) { capRoot.position.copy(kit.caps.position); capGeo.position.copy(kit.capsIn.position); }
   const meshes = [], mesh = (parent, g, o) => { const q = new THREE.Mesh(g, o); parent.add(q); meshes.push(q); q.uuid = home(q) + q.uuid; }; // the generator sorts by uuid: table, base, lid, hinge caps
   for (const [g, root] of [['base', baseRoot], ['lid', lidGeo], ['caps', capGeo]]) for (const [o, l] of groups[g]) mesh(root, merge(l), o);
-  for (const [g, o] of desk(slot.desk, m)) mesh(scene, g, o);
+  mesh(scene, desk(), slot.desk);
   scene.environment = first.env; scene.background = first.bg.texture; scene.environmentRotation.y = scene.backgroundRotation.y = ROT;
   // --- path tracer
   const warn = console.warn; console.warn = (...a) => /WebGLPathTracer/.test(a[0]) || warn(...a); const pt = new WebGLPathTracer(renderer); console.warn = warn;
   pt.textureSize.set(size, size); pt.synchronizeRenderSize = false; pt.renderToCanvas = false; pt.filterGlossyFactor = .6; const full = pt._pathTracer, low = pt._lowResPathTracer, shader = full.material, bank = new RenderTarget2DArray(); low.material = shader; shader.textures = bank.texture; // kept here because the library offers no way to free it
-  const patch = (a, b) => { if (!shader.fragmentShader.includes(a)) throw new Error('path tracer shader changed'); shader.fragmentShader = shader.fragmentShader.replaceAll(a, b); };
-  // Translucent plastic: tint only by thickness, and let the diffuse share scatter light like pigment does
-  patch('color = surf.transmission * surf.color;', 'color = vec3(surf.transmission);'); patch('color *= mix( vec3( 1.0 ), albedo.rgb, transmissionFactor );', ''); patch('color *= 1.0 - surf.transmission;', '');
-  // While moving, every pixel traces exactly through its centre and print is cut at half opacity, so light and guide describe the same point
-  shader.uniforms.paired = { value: 0 }; patch('uniform float filterGlossyFactor;', 'uniform float filterGlossyFactor; uniform float paired;'); patch('vec2 jitteredUv = vUv + vec2( tentFilter( ruv.x ) * ssd.x, tentFilter( ruv.y ) * ssd.y );', 'vec2 jitteredUv = vUv + ( 1.0 - paired ) * vec2( tentFilter( ruv.x ) * ssd.x, tentFilter( ruv.y ) * ssd.y );');
-  patch('albedo.a < rand( 3 )', 'albedo.a < ( paired > 0.5 ? 0.5 : rand( 3 ) )'); patch('albedo.a < rand( 10 )', 'albedo.a < ( paired > 0.5 ? 0.5 : rand( 10 ) )');
-  shader.fragmentShader = shader.fragmentShader.replace('gl_FragColor.a *= opacity;', 'gl_FragColor.rgb=any(isnan(gl_FragColor.rgb))||any(isinf(gl_FragColor.rgb))?vec3(0.):min(gl_FragColor.rgb,vec3(9.));\ngl_FragColor.a *= opacity;');
+  tune(shader);
   const blend = !!gl.getExtension('EXT_float_blend'); full.alpha = low.alpha = !blend;
   const target3 = float => { const t = new THREE.WebGLRenderTarget(4, 4, { count: float ? 3 : 2, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: float }); if (float) t.textures[1].type = THREE.FloatType; else for (const x of t.textures) x.minFilter = x.magFilter = THREE.LinearFilter; return t; };
   let G = [target3(true), target3(true)], L = [rt(4, 4), rt(4, 4)], H = [rt(4, 4), rt(4, 4)]; const lowG = target3(true), seeded = target3(false), res = S.resolve(), acc = S.accumulate(), pre = S.present(), sow = S.seed(), skyM = S.guideSky(), skyQ = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), skyM); skyQ.frustumCulled = false; const skyS = new THREE.Scene(); skyS.add(skyQ); skyM.uniforms.map.value = first.bg.texture; for (const x of [acc, pre, sow]) x.uniforms.still && (x.uniforms.still.value = full.target.texture);
@@ -126,7 +121,7 @@ export async function createRealistic(kit, onStatus) {
     L.reverse(); pass(acc, L[0]); const c = res.uniforms; c.hl.value = L[0].texture; [c.ga.value, c.gb.value, c.gc.value] = G[0].textures; c.hc.value = color; c.motion.value = q.motion.value; for (const k of ['invP', 'cam', 'vp', 'pvp', 'rest', 'fresh']) c[k].value = q[k].value; c.keep.value = same ? 1 / Math.min(24, 8 + resting) : .14; H.reverse(); pass(res, H[0]);
     prev.vp.copy(now_.vp); for (const i of [1, 2, 3]) prev.m[i].copy(now_.m[i]); prev.valid = true;
     need = false; mode = 'move'; show(); if (!ready) { ready = true; stats.compile = performance.now() - stats.t0; say('Rendering 0 %'); }
-    mark(ms => { stats.moves.push([performance.now(), ms]); if (stats.moves.length > 400) stats.moves.shift(); const want = Math.sqrt((swing ? 80 : 95) / Math.max(ms, 8)); scale = Math.min(phone ? .5 : .75, Math.max(phone ? .22 : .28, scale * Math.min(1.25, Math.max(.6, want)))); });
+    mark(ms => { stats.moves.push([performance.now(), ms]); if (stats.moves.length > 400) stats.moves.shift(); const want = Math.sqrt(45 / Math.max(ms, 8)); scale = Math.min(phone ? .5 : .75, Math.max(phone ? .22 : .28, scale * Math.min(1.25, Math.max(.6, want)))); });
   }
   function startStill() { const { w, h, k } = sizes(); mode = 'still'; pt.bounces = 4; pt.transmissiveBounces = 7; shader.uniforms.paired.value = 0; full.setSize(w * k, h * k); camera.updateMatrixWorld(); full.setCamera(camera); full.reset(); stopped = false; passStart = performance.now(); const last = stats.moves.at(-1)?.[1] || 200, est = last / (scale * scale) * 1.4; tile(est); }
   function tile(ms) { const n = Math.min(64, Math.max(1, Math.ceil(ms / 70))), x = Math.ceil(Math.sqrt(n)), y = Math.ceil(n / x); full.tiles.set(x, y); }
@@ -151,7 +146,7 @@ export async function createRealistic(kit, onStatus) {
   function apply(s) {
     const old = state; state = s; const lidOn = kit.lidDeg() > 2; wide ? own.paint(s) : paint13(s);
     slot.ring.emissive.set('#f6f8ff'); slot.ring.emissiveIntensity = s.power && lidOn ? .75 : 0; if (s.light === 'night') for (const o of Object.values(slot)) if (o !== slot.screen && o.emissiveMap !== undefined && o.emissive.getHex()) o.emissiveIntensity = adapted(o.emissiveIntensity); slot.screen.emissive.set('#fff'); slot.screen.emissiveMap = kit.wall; slot.screen.emissiveIntensity = s.screen && lidOn ? (s.light === 'night' ? .8 : 1.05) : 0; relight(s);
-    if (old) { const t = performance.now(); pt.updateMaterials(); stats.materials = performance.now() - t; touch(120); }
+    if (old) { const t = performance.now(); pt.updateMaterials(); sync(pt, shader); stats.materials = performance.now() - t; touch(120); }
   }
   /** Changes the light in the room. Nothing in the scene moves, so nothing has to be rebuilt. */
   function relight(s) {
@@ -170,7 +165,7 @@ export async function createRealistic(kit, onStatus) {
     slot.under.map = K.clear ? switchMap : null; slot.under.color.set(K.clear ? '#d8d8d6' : '#0a0a0b'); slot.under.emissive.set('#dfe8ff'); slot.under.emissiveIntensity = s.backlight ? (K.clear ? .28 : .1) : 0;
   }
   apply(kit.state()); lidDeg = null; const keepView = state.view; state = { ...state, view: 'front' }; pose(); state = { ...state, view: keepView };
-  const builder = await bvhBuilder(); pt.setBVHWorker(builder); stats.t0 = performance.now(); await pt.setSceneAsync(scene, camera); builder.dispose(); stats.builds = 1; stats.bvh = performance.now() - stats.t0;
+  const builder = await bvhBuilder(); pt.setBVHWorker(builder); stats.t0 = performance.now(); await pt.setSceneAsync(scene, camera); builder.dispose(); pack(pt, shader); stats.builds = 1; stats.bvh = performance.now() - stats.t0;
   const count = pt._generator.generate.bind(pt._generator); pt._generator.generate = (...a) => { const b = pt._generator.bvh, r = count(...a); if (r.bvh !== b) stats.builds++; return r; };
   mover = poser(renderer, pt, shader, [baseRoot, lidGeo, ...(kit.caps ? [capGeo] : [])].map(g => meshes.filter(q => q.parent === g))); full.update(); full.reset(); if (pose()) refit();
   return {
