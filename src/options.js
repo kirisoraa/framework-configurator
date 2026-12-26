@@ -2,7 +2,7 @@
 const solid = (name, color, extra = {}) => ({ name, color, ...extra });
 const clear = (name, color, extra = {}) => ({ name, color, clear: true, ...extra });
 export const BEZEL = {
-  black: solid('Black', '#1f2021'), gray: solid('Gray', '#dfe4e3'), orange: solid('Orange', '#ee4f1a'), red: solid('Red', '#b3222b'), green: solid('Green', '#1f7048'), lavender: solid('Lavender', '#b5abca'),
+  black: solid('Black', '#1f2021'), gray: solid('Gray', '#dfe4e3'), orange: solid('Orange', '#e1653b'), red: solid('Red', '#b3222b'), green: solid('Green', '#1f7048'), lavender: solid('Lavender', '#b5abca'),
   't-clear': clear('Translucent', '#cdd1cf'), 't-black': clear('Translucent Black', '#5d6365'), 't-orange': clear('Translucent Orange', '#ff6119'), 't-purple': clear('Translucent Purple', '#8d73c4'), 't-green': clear('Translucent Green', '#739a7c'),
 };
 export const KEYBOARD = {
@@ -24,11 +24,11 @@ export const KEYBOARD12 = { gray: solid('Gray', '#a4a4a4', { legends: true }), b
 /** Ways to put the Laptop 12 down. angle: how far the lid is turned; without one the lid setting counts. */
 export const FOLD = { laptop: { name: 'Laptop' }, tent: { name: 'Tent', angle: 300 }, stand: { name: 'Stand', angle: 295 }, tablet: { name: 'Tablet', angle: 360 } };
 // --- Laptop 16. Colors sampled from its own official photos, taken on the laptop where one exists.
-export const BEZEL16 = { black: solid('Black', '#1f2021'), orange: solid('Orange', '#f55f1e'), lavender: solid('Lavender', '#bcb2d5'), 't-black': clear('Smoke Gray', '#6b6d6e') };
+export const BEZEL16 = { black: solid('Black', '#1f2021'), orange: solid('Orange', '#f37644'), lavender: solid('Lavender', '#bcb2d5'), 't-black': clear('Smoke Gray', '#6b6d6e') };
 export const KEYBOARD16 = {
   black: solid('Black', '#131415', { legends: true }), rgb: solid('Black RGB', '#131415', { legends: true, rgb: true }), blank: solid('Blank', '#131415'), clear: clear('Clear RGB', '#eeeeea', { rgb: true }),
 };
-export const MODULE = { black: solid('Black', '#292a2c'), gray: solid('Gray', '#dfe1e0'), orange: solid('Orange', '#f55f1e'), lavender: solid('Lavender', '#bcb2d5'), led: { name: 'LED Matrix', color: '#26272c', led: true } };
+export const MODULE = { black: solid('Black', '#292a2c'), gray: solid('Gray', '#dfe1e0'), orange: solid('Orange', '#f37644'), lavender: solid('Lavender', '#bcb2d5'), led: { name: 'LED Matrix', color: '#26272c', led: true } };
 export const POSITION = { left: 'Left', center: 'Center', right: 'Right' };
 export const BESIDE = { small: 'Two small modules', numpad: 'Numpad', macropad: 'RGB Macropad' };
 export const TOUCHPAD = { three: 'Three piece', one: 'One piece haptic' };
