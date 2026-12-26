@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'; import fs from 'node:fs'; import os fro
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; }, eq = (a, b, m = 'equal') => { assert.deepEqual(a, b, m); n++; };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'laptop test ')), dir = path.join(tmp, 'Laptop color preview'); let b;
 try {
-  execFileSync('unzip', ['-q', path.resolve('release/laptop-preview.zip'), '-d', tmp]); eq(fs.readdirSync(tmp), ['Laptop color preview']); eq(fs.readdirSync(dir).sort(), ['CREDITS.md', 'Open me.html', 'READ ME.txt'], 'package contents'); ok(!/[\u2013\u2014]/.test(fs.readFileSync(path.join(dir, 'READ ME.txt'), 'utf8')), 'no long dashes');
+  execFileSync('unzip', ['-q', path.resolve('release/laptop-preview.zip'), '-d', tmp]); eq(fs.readdirSync(tmp), ['Laptop color preview']); eq(fs.readdirSync(dir).sort(), ['CREDITS.md', 'LICENSES.txt', 'Open me.html', 'READ ME.txt'], 'package contents'); ok(!/[\u2013\u2014]/.test(fs.readFileSync(path.join(dir, 'READ ME.txt'), 'utf8')), 'no long dashes');
   const url = pathToFileURL(path.join(dir, 'Open me.html')).href; b = await launch();
   const open = async (hash = '', init) => {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, offline: true }), p = await ctx.newPage(), errors = [], requests = []; p.setDefaultTimeout(90000); if (init) await p.addInitScript(init);

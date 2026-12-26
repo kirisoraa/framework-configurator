@@ -2,7 +2,7 @@
 // Works from a fresh clone each time and never force-pushes. Only the files listed here are published: no photos, notes or logs.
 import { execFileSync as run } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const REPO = 'https://github.com/kirisoraa/framework-configurator.git', ROOT = path.resolve(import.meta.dirname, '..'), message = process.argv[2], dry = process.argv.includes('--dry');
-const SOURCE = ['.gitignore', 'CREDITS.md', 'README.md', 'package.json', 'package-lock.json', 'shoot.mjs', 'test.mjs', 'cad', 'public', 'scripts', 'src'];
+const SOURCE = ['.github/FUNDING.yml', '.gitignore', 'CREDITS.md', 'LICENSE', 'README.md', 'docs', 'package.json', 'package-lock.json', 'shoot.mjs', 'test.mjs', 'cad', 'public', 'scripts', 'src'];
 if (!message) throw new Error('Give a commit message.');
 const sh = (cwd, ...a) => run(a[0], a.slice(1), { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim(), git = (cwd, ...a) => sh(cwd, 'git', '-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', ...a);
 if (sh(ROOT, 'git', 'status', '--porcelain')) throw new Error('Commit the changes first.');

@@ -2,6 +2,10 @@
 
 Preview color combinations for the Framework Laptop 12, Laptop 13 and Laptop 16.
 
+**[Open the site](https://kirisoraa.github.io/framework-configurator/)**
+
+![Laptop 12, Laptop 13 and Laptop 16 in different colors](docs/preview.jpg)
+
 This is an unofficial project. It is not affiliated with Framework.
 
 ## Try the site
@@ -34,6 +38,14 @@ The page limits the layout to combinations listed by Framework. The Graphics Mod
 
 The one-piece touchpad, LED matrix, key labels and port interiors use estimated shapes. The parts behind the Smoke Gray bezel are also estimates.
 
+## Support the project
+
+This project is free. You can [support me on Ko-fi](https://ko-fi.com/kirisora). The money goes to the developer of this page, not to Framework.
+
+## Report a problem
+
+[Open an issue](https://github.com/kirisoraa/framework-configurator/issues). Include your device, your browser and a screenshot. If a color or a part looks wrong, a photo of the real part helps.
+
 ## Run the project
 
 Requirements: Node.js and npm. The tests use `/usr/bin/chromium`.
@@ -60,4 +72,8 @@ Framework supplied the CAD for all three laptops. The page uses modified version
 
 The key labels, some internal parts and surface details are estimates. The Graphite parts use Laptop 13 geometry. The Laptop 13 Pro has a different body shape.
 
-See `CREDITS.md` for sources and licenses.
+## License
+
+The code uses the [MIT license](LICENSE). The laptop models use CC BY 4.0. The Framework logo and wordmark belong to Framework Computer Inc, and the MIT license does not cover them.
+
+See [CREDITS.md](CREDITS.md) for all sources and licenses.
