@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'; import { launch } from './scripts/browser.mjs'; import { serve } from './scripts/serve.mjs'; import { run } from './scripts/build.mjs'; import { record, streaks } from './scripts/motion.mjs'; import { seeThrough, glass } from './scripts/openings.mjs'; import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict'; import { launch } from './scripts/browser.mjs'; import { serve } from './scripts/serve.mjs'; import { run } from './scripts/build.mjs'; import { record, streaks } from './scripts/motion.mjs'; import { seeThrough, glass, deck } from './scripts/openings.mjs'; import { readFileSync } from 'node:fs';
 import { BEZEL, KEYBOARD, METAL, CARD, LIGHT, VIEW, DEFAULTS, MODELS, SHELL12, CAP12, PAD12, KEYBOARD12, FOLD, BEZEL16, KEYBOARD16, MODULE, POSITION, FITS } from './src/options.js';
 await run(); const sv = await serve(), b = await launch(), errors = [], outside = [], asked = []; let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; }, eq = (a, c, m) => { assert.deepEqual(a, c, m); n++; };
 try {
@@ -197,7 +197,8 @@ eq([i.strip.color, i.strip.materials, i.strip.transmission > 0], [o.color, 1, !!
       const got = await q.evaluate(n => Array.from({ length: n }, (_, i) => { const L = __app.scene.laptop, P = L.P, c = P[`card_${i + 1}`]; let parts = 0; L.base.traverse(o => { if (o.name.startsWith(`socket_${i + 1}_`)) parts++; }); return [c.userData.kind, c.geometry.attributes.position.count, P[`card_${i + 1}_port`].geometry.attributes.position.count, parts]; }), want.length);
       eq(got.map(g => g[0]), want, `${m}: card types`); for (const [kind, ...shape] of got) { ok(shape[2] >= 2, `${m}: ${kind} has a socket`); eq(shape, shapes[kind] ??= shape, `${m}: ${kind} is the same card as in the other laptops`); }
       for (const [name, share] of Object.entries(await seeThrough(q, m))) eq(share, 0, `${m}: nothing shines through ${name}`);
-      if (m === 12) { await q.evaluate(() => __app.set({ screen: false })); await q.waitForFunction(() => __app.settled()); const g = await glass(q, [[-110, 180], [60, 180]]); ok(g[0] > 40 && g[1] < 30, `12: the glass reflects the window ${g}`); } }
+      if (m === 12) for (const light of ['studio', 'night']) { await q.evaluate(l => __app.set({ light: l }), light); await q.waitForFunction(() => __app.settled()); const d = await deck(q); ok(d.scatter < 1.5 && d.mean > d.palm * .9, `12: no shadow stripes between the keys, ${light} ${JSON.stringify(d)}`); }
+      if (m === 12) { await q.evaluate(() => __app.set({ screen: false, light: 'studio' })); await q.waitForFunction(() => __app.settled()); const g = await glass(q, [[-110, 180], [60, 180]]); ok(g[0] > 40 && g[1] < 30, `12: the glass reflects the window ${g}`); } }
     await q.close(); }
   errors.length && console.log('Page errors', errors.map(e => e.slice(0, 200))); eq(errors, [], 'console errors'); eq(outside, [], 'outside requests'); console.log(`ok, ${n} checks`);
 } finally { await b.close(); sv.close(); }

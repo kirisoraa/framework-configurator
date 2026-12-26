@@ -28,7 +28,7 @@ export async function laptop12({ tex, small, maxT }) {
   lidIn.position.copy(LID).negate(); caps.position.copy(BASE); capsIn.position.copy(BASE).negate();
   for (const [n, m] of Object.entries(P)) (n.startsWith('lid_') ? lidIn : n.startsWith('cap_') ? capsIn : base).add(m);
   const mat = (o, ...n) => n.forEach(x => P[x].material = o);
-  mat(deckM, 'base_deck', 'base_notch_l', 'base_notch_r'); mat(frameM, 'lid_frame', 'lid_tab_1', 'lid_tab_2', 'lid_tab_3', 'lid_switch_cam', 'lid_switch_mic'); mat(glassM, 'lid_glass'); mat(ledM, 'base_led_l', 'base_led_r'); mat(dkSteel, 'base_fins'); mat(black, 'base_mesh_l', 'base_mesh_r'); for (const k of keys) k.mesh.material = keyM; P.base_deck.castShadow = false; // the key well is so shallow that the deck would only put stripes on itself
+  mat(deckM, 'base_deck', 'base_notch_l', 'base_notch_r'); mat(frameM, 'lid_frame', 'lid_tab_1', 'lid_tab_2', 'lid_tab_3', 'lid_switch_cam', 'lid_switch_mic'); mat(glassM, 'lid_glass'); mat(ledM, 'base_led_l', 'base_led_r'); mat(dkSteel, 'base_fins'); mat(black, 'base_mesh_l', 'base_mesh_r'); for (const k of keys) k.mesh.material = keyM;
   // The CAD has both privacy switches at the inner end, which is off. On, they sit next to the outer tabs, as in the photos.
   for (const [n, s] of [['mic', -1], ['cam', 1]]) P[`lid_switch_${n}`].position.x = s * 3.35; box(lidIn, 0, 1.25, 210.9, 40, .3, 1.3, black);
   // --- insides: dark behind the vents, the jack and the seams
@@ -41,7 +41,8 @@ export async function laptop12({ tex, small, maxT }) {
   const names = [1, 2, 3, 4].map(i => `card_${i}`), cardIn = await addCards(base, P, [['c', slot(-1, 26.54)], ['c', slot(-1, 67.14)], ['c', slot(1, 26.54)], ['c', slot(1, 67.14)]]);
   jack(base, -142.1, -6.85, 111.7, 2.55); for (const s of [-1, 1]) lockSlot(base, s * 141.1, -6.3, 14.14, 6, 2.5);
   // --- keyboard
-  const f = field(keys), sheet = (y, m) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(f.x1 - f.x0, f.z1 - f.z0).rotateX(-Math.PI / 2), m); q.position.set((f.x0 + f.x1) / 2, y, (f.z0 + f.z1) / 2); q.receiveShadow = true; base.add(q); return q; };
+  // The sheets lie just above the sunken deck. With variance shadow maps everything that receives shadows also casts them, see-through or not, so they get a depth material that leaves no trace.
+  const noShadow = new THREE.MeshDepthMaterial({ colorWrite: false, depthWrite: false }), f = field(keys), sheet = (y, m) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(f.x1 - f.x0, f.z1 - f.z0).rotateX(-Math.PI / 2), m); q.position.set((f.x0 + f.x1) / 2, y, (f.z0 + f.z1) / 2); q.receiveShadow = true; q.customDepthMaterial = noShadow; base.add(q); return q; };
   const px = Math.min(maxT, small ? 4096 : 6144), size = { word: 3, space: false }, LG = drawLegends(keys, px, undefined, size), LT = tex(LG);
   const legendM = std('#f4f4f3', .6, 0, { map: LT, transparent: true, depthWrite: false, emissive: '#eaf0ff', emissiveMap: LT, emissiveIntensity: 0 }), legends = sheet(-.105, legendM);
   const gapM = std('#0a0a0b', .8, 0, { emissive: '#dbe6ff', emissiveMap: tex(drawGaps(keys, 1024)), emissiveIntensity: 0 }), under = sheet(-2.6, gapM);
