@@ -2,8 +2,8 @@
 const solid = (name, color, extra = {}) => ({ name, color, ...extra });
 const clear = (name, color, extra = {}) => ({ name, color, clear: true, ...extra });
 export const BEZEL = {
-  black: solid('Black', '#1f2021'), gray: solid('Gray', '#dfe4e3'), orange: solid('Orange', '#e1653b'), red: solid('Red', '#b3222b'), green: solid('Green', '#1f7048'), lavender: solid('Lavender', '#b5abca'),
-  't-clear': clear('Translucent', '#cdd1cf'), 't-black': clear('Translucent Black', '#5d6365'), 't-orange': clear('Translucent Orange', '#ff6119'), 't-purple': clear('Translucent Purple', '#8d73c4'), 't-green': clear('Translucent Green', '#739a7c'),
+  black: solid('Black', '#2c2d2e'), gray: solid('Gray', '#dfe4e3'), orange: solid('Orange', '#e1653b'), red: solid('Red', '#a73536'), green: solid('Green', '#357250'), lavender: solid('Lavender', '#b8aac7'),
+  't-clear': clear('Translucent', '#cdd1cf'), 't-black': clear('Translucent Black', '#7e8181'), 't-orange': clear('Translucent Orange', '#fb6a16'), 't-purple': clear('Translucent Purple', '#9482b3'), 't-green': clear('Translucent Green', '#829882'),
 };
 export const KEYBOARD = {
   black: solid('Black', '#131415', { legends: true }), blank: solid('Blank', '#131415'), clear: clear('Clear', '#eeeeea'),
@@ -11,7 +11,7 @@ export const KEYBOARD = {
 };
 export const METAL = { silver: solid('Silver', '#dad9d7', { metal: true }), graphite: solid('Graphite', '#37383a', { metal: true, pro: true }) };
 export const CARD = {
-  silver: solid('Silver', '#dad9d7', { metal: true }), graphite: solid('Graphite', '#37383a', { metal: true }), black: solid('Black', '#242526'), gray: solid('Gray', '#e2e3e2'), orange: solid('Orange', '#f2501c'), red: solid('Red', '#dd1438'), green: solid('Green', '#0a9a55'), lavender: solid('Lavender', '#cfc5e2'), sage: solid('Sage', '#a2bd9f'), bubblegum: solid('Bubblegum', '#f3bfc2'),
+  silver: solid('Silver', '#dad9d7', { metal: true }), graphite: solid('Graphite', '#37383a', { metal: true }), black: solid('Black', '#313133'), gray: solid('Gray', '#e2e3e2'), orange: solid('Orange', '#f2501c'), red: solid('Red', '#dd1438'), green: solid('Green', '#0a9a55'), lavender: solid('Lavender', '#cfc5e2'), sage: solid('Sage', '#a2bd9f'), bubblegum: solid('Bubblegum', '#f1c5c4'),
   't-clear': clear('Translucent', '#e2e6e4'), 't-black': clear('Translucent Black', '#70797b'), 't-orange': clear('Translucent Orange', '#ff6119'), 't-purple': clear('Translucent Purple', '#7d62c4'), 't-green': clear('Translucent Green', '#1fa85c'), 't-pink': clear('Translucent Pink', '#e58fb4'),
 };
 // --- Laptop 12. Sampled from Framework's photos of each part. color: textured plastic, edge: rubbery rim, foot: front feet where they differ from the rim.
@@ -24,7 +24,7 @@ export const KEYBOARD12 = { gray: solid('Gray', '#a4a4a4', { legends: true }), b
 /** Ways to put the Laptop 12 down. angle: how far the lid is turned; without one the lid setting counts. */
 export const FOLD = { laptop: { name: 'Laptop' }, tent: { name: 'Tent', angle: 300 }, stand: { name: 'Stand', angle: 295 }, tablet: { name: 'Tablet', angle: 360 } };
 // --- Laptop 16. Colors sampled from its own official photos, taken on the laptop where one exists.
-export const BEZEL16 = { black: solid('Black', '#1f2021'), orange: solid('Orange', '#f37644'), lavender: solid('Lavender', '#bcb2d5'), 't-black': clear('Smoke Gray', '#6b6d6e') };
+export const BEZEL16 = { black: solid('Black', '#2c2d2e'), orange: solid('Orange', '#f37644'), lavender: solid('Lavender', '#bcb2d5'), 't-black': clear('Smoke Gray', '#6b6d6e') };
 export const KEYBOARD16 = {
   black: solid('Black', '#131415', { legends: true }), rgb: solid('Black RGB', '#131415', { legends: true, rgb: true }), blank: solid('Blank', '#131415'), clear: clear('Clear RGB', '#eeeeea', { rgb: true }),
 };
