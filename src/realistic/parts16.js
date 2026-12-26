@@ -1,4 +1,4 @@
-// What Field needs to know about the Laptop 16. The Laptop 13 is handled in index.js itself.
+// What Realistic mode needs to know about the Laptop 16. The Laptop 13 is handled in index.js itself.
 import * as THREE from 'three';
 import { BEZEL16, KEYBOARD16, MODULE, METAL, CARD } from '../options.js';
 import { drawGaps, drawSwitches, rainbow } from '../keyboard.js';
@@ -12,7 +12,7 @@ export function parts16(kit, { slot, mat, grain, canvasTex, put, rect, size, peb
   // --- slots: one lasting material per part that can change
   for (const n of ['cover', 'deck', 'bottom']) mat(n, { metalness: 1, ...grain(1) }); mat('pad', { metalness: 1, ...grain(.5) });
   for (const n of ['bezel', 'relief', 'key', 'numkey', 'macrokey', 'modA', 'modB', 'cap']) mat(n, grain(.35, false)); for (let i = 1; i < 7; i++) mat(`card${i}`, grain(.4, false));
-  mat('capFace', { normalMap: peb }); mat('capFloor'); mat('logo', { roughness: .1 }); mat('brk', { roughness: .8 }); mat('ring', { color: '#c4c6c8', roughness: .4 }); mat('screen', { color: '#1e1f20', roughness: .3, specularIntensity: .8 }); mat('lit', { color: '#f4e7c0', roughness: .4 });
+  mat('capFace', { normalMap: peb }); mat('capFloor'); mat('logo', { roughness: .1 }); mat('brk', { roughness: .8 }); mat('ring', { color: '#c4c6c8', roughness: .4 }); mat('screen', { color: '#1e1f20', roughness: .42, specularIntensity: .5 }); mat('lit', { color: '#f4e7c0', roughness: .4 });
   mat('glass', { color: '#ffffff', roughness: .04, transmission: 1, ior: 1.45, thickness: .3 });
   for (const n of ['under', 'underN', 'underM']) mat(n, { roughness: .6 });
   const NAMED = { lid_cover: 'cover', lid_logo: 'logo', lid_bezel: 'bezel', lid_switch_mic: 'bezel', lid_switch_cam: 'bezel', lid_switch_mic_mark: 'relief', lid_switch_cam_mark: 'relief', lid_brk_mic: 'brk', lid_brk_cam: 'brk', tp_plate: 'deck', tp_space_a: 'deck', tp_space_b: 'deck', one_plate: 'deck', tp_pad: 'pad', one_pad: 'pad', base_power_rim: 'ring', mod_a: 'modA', mod_b: 'modB', shell_cap: 'cap', gpu_top: 'cap' };

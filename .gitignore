@@ -6,5 +6,6 @@ cad/__pycache__/
 pi*.log
 release/
 refs/laptop16/
+refs/desk/
 .hermes/
 .impeccable/

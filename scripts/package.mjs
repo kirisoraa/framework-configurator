@@ -6,10 +6,10 @@ const worker = await build({ ...common, entryPoints: ['node_modules/three-mesh-b
 const app = await build({ ...common, entryPoints: ['src/main.js'], outdir: 'out', loader: { '.woff2': 'dataurl', '.svg': 'text' } });
 const js = app.outputFiles.find(f => f.path.endsWith('.js')).text.replace(/<\/script/gi, () => '<\\/script').replace(/<!--/g, () => '<\\!--'), css = app.outputFiles.find(f => f.path.endsWith('.css')).text.replace(/<\/style/gi, () => '<\\/style');
 const asset = (id, data) => `<script type="text/plain" id="asset:${id}">${Buffer.from(data).toString('base64')}</script>\n`, file = p => asset(p, fs.readFileSync(`public/${p}`));
-// The Laptop 13 comes before the program. The Laptop 16 and the Field files come after it, so the page can start while they are still being read.
+// The Laptop 13 comes before the program. The Laptop 16 and the Realistic files come after it, so the page can start while they are still being read.
 const swap = (s, a, b) => { if (!s.includes(a)) throw new Error(`index.html changed: ${a}`); return s.replace(a, () => b); };
 let html = fs.readFileSync('src/index.html', 'utf8'); html = swap(html, '<html lang="en">', '<html lang="en" data-standalone>'); html = swap(html, '<link rel="stylesheet" href="./main.css">', `<style>${css}</style>`);
-html = swap(html, '<script type="module" src="./main.js"></script>', `${file('model/laptop.glb')}<script>${js}</script>\n${file('model/laptop16.glb')}${asset('bvh-worker', worker.outputFiles[0].contents)}${fs.readdirSync('public/field').sort().map(f => file(`field/${f}`)).join('')}`);
+html = swap(html, '<script type="module" src="./main.js"></script>', `${file('model/laptop.glb')}<script>${js}</script>\n${file('model/laptop16.glb')}${asset('bvh-worker', worker.outputFiles[0].contents)}${fs.readdirSync('public/desk').sort().map(f => file(`desk/${f}`)).join('')}`);
 fs.writeFileSync(`${dir}/Open me.html`, html); fs.copyFileSync('CREDITS.md', `${dir}/CREDITS.md`);
 fs.writeFileSync(`${dir}/READ ME.txt`, `LAPTOP COLOR PREVIEW
 
@@ -26,15 +26,16 @@ How to use the page
 3. Drag the laptop to turn it.
 4. Select "Save image" to download a picture.
 
-Select "Field" to show the laptop on a table. The image can look grainy
-while the laptop moves. The image becomes clearer when the laptop stops.
+Turn on "Realistic" to show the laptop on a desk. This mode works your
+graphics card hard and can slow down older devices. The image can look
+grainy while the laptop moves. It becomes clearer when the laptop stops.
 
 This page is unofficial. The colors are estimates from photos.
 A copied link points to the file on your device. Use "Save image" to share
 a picture instead.
 
-Please tell us your device model and browser. Tell us if Field runs smoothly.
-Send a screenshot if something looks wrong.
+Please tell us your device model and browser. Tell us if Realistic runs
+smoothly. Send a screenshot if something looks wrong.
 `);
 for (const f of fs.readdirSync(dir)) { const t = fs.readFileSync(`${dir}/${f}`, 'latin1'), hit = t.match(/\/home\/|\/Users\/|file:\/\/\/|sourceMappingURL|node_modules\/|kirisora/i); if (hit) throw new Error(`${f} contains ${t.slice(hit.index - 40, hit.index + 60)}`); }
 if (/\bimport\s*\(|import\.meta|\sfetch\(\s*["'`]\.\//.test(js)) throw new Error('module syntax left in the inline script');

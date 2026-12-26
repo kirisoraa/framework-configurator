@@ -26,9 +26,9 @@ export const TOUCHPAD = { three: 'Three piece', one: 'One piece haptic' };
 export const BAY = { shell: 'Expansion Bay Shell', gpu: 'Graphics Module' };
 /** Where the three-piece touchpad fits for each keyboard position, best first (Framework knowledge base). */
 export const FITS = { left: ['left', 'center'], center: ['center', 'right'], right: ['right'] };
-export const LIGHT = { studio: 'Studio', field: 'Field', night: 'Night' };
+export const LIGHT = { studio: 'Studio', night: 'Night' };
 export const VIEW = { front: 'Front', keyboard: 'Keyboard', lid: 'Lid', underside: 'Underside' };
-const SHARED = { light: 'studio', view: 'front', lid: 110, screen: true, backlight: false, power: true }, FLAGS = ['screen', 'backlight', 'power'], silver = n => Array(n).fill('silver');
+const SHARED = { light: 'studio', real: false, view: 'front', lid: 110, screen: true, backlight: false, power: true }, FLAGS = ['real', 'screen', 'backlight', 'power'], silver = n => Array(n).fill('silver');
 /** One entry per laptop. pick: option key to its table. slots: names of the card slots. */
 export const MODELS = {
   13: { name: 'Laptop 13', slots: ['Left rear', 'Left front', 'Right rear', 'Right front'], maxLid: 180, pick: { bezel: BEZEL, keyboard: KEYBOARD, top: METAL, deck: METAL, bottom: METAL }, defaults: { model: '13', bezel: 't-orange', keyboard: 'black', top: 'silver', deck: 'silver', bottom: 'silver', cards: silver(4), ...SHARED } },
@@ -39,6 +39,7 @@ const pick = (table, v, d) => (typeof v === 'string' && Object.hasOwn(table, v) 
 const list = (table, v, base) => { const c = Array.isArray(v) ? v : base; return base.map((d, i) => pick(table, c[i], d)); };
 /** A complete, valid state. Values that are missing or do not exist for this laptop come from base. */
 export function clean(s, base) {
+  if (s.light === 'field') s = { ...s, light: 'studio', real: true }; // links from before Realistic was a switch
   const model = pick(MODELS, s.model, base?.model || '13'), M = MODELS[model]; if (base?.model !== model) base = M.defaults;
   const o = { ...base, ...s }, r = { model }; for (const [k, table] of Object.entries(M.pick)) r[k] = pick(table, o[k], base[k]);
   if (model === '16') { r.modules = list(MODULE, o.modules, base.modules); if (r.position === 'center') r.beside = 'small'; if (!FITS[r.position].includes(r.pad)) r.pad = FITS[r.position][0]; }

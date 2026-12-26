@@ -11,7 +11,6 @@ const MOODS = {
   studio: { bg: '#f3f3f1', sky: ['#d2d1cf', '#6f6b68', '#c6c4c2'], sk: 1, boxes: [[0, 9, 1.5, 9, 7, 1.55, '#ffffff'], [-9, 4, 4, 4, 7, 2.8, '#fffaf3'], [9, 3, 1, 2.5, 7, 2.4, '#f6f8ff'], [-6, 6.2, -6, 7, 3, 1.05, '#fffdf9'], [7, 2, -8, 5, 4, .24, '#e8ddd0'], [0, 1.5, 10, 3, 2, .8, '#ffffff']], sun: ['#ffffff', 1.9, [-190, 420, 210]], shadow: .3, screen: .95 },
   night: { bg: '#0d1014', sky: ['#4a4e55', '#43474d', '#4a4e55'], sk: 1, boxes: [[-8, 7, -6, 5, 2.5, .6, '#aebace'], [8, 6, -5, 2, 5, .4, '#aebace'], [3, 5, 9, 6, 3, .22, '#b9c2d0']], sun: ['#c3d2f2', .85, [-240, 330, 260]], shadow: .5, screen: .7 },
 };
-MOODS.field = MOODS.studio; // shown while Field loads
 export async function createScene(canvas, reduced, onStatus = () => {}, onFail = () => {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const ratio = () => Math.min(Math.max(devicePixelRatio, 1.5), 2); renderer.setPixelRatio(ratio()); renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -45,7 +44,7 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
   }
   function show(s) {
     const old = st, mood = MOODS[s.light]; st = s; L.apply(s, mood);
-    if (!old || old.light !== s.light) { scene.background = new THREE.Color(mood.bg); scene.environment = env(s.light); L.amb.value = { studio: 1, field: 1, night: .3 }[s.light]; sun.color.set(mood.sun[0]); sun.intensity = mood.sun[1]; sun.position.set(...mood.sun[2]); contact.strength(mood.shadow); renderer.shadowMap.needsUpdate = true; }
+    if (!old || old.light !== s.light) { scene.background = new THREE.Color(mood.bg); scene.environment = env(s.light); L.amb.value = { studio: 1, night: .3 }[s.light]; sun.color.set(mood.sun[0]); sun.intensity = mood.sun[1]; sun.position.set(...mood.sun[2]); contact.strength(mood.shadow); renderer.shadowMap.needsUpdate = true; }
     if (!old || old.keyboard !== s.keyboard) renderer.shadowMap.needsUpdate = true;
     if (!old || L.kit.layout(old) !== L.kit.layout(s)) stale();
     if (!old) setLid(s.lid, true); else if (s.lid !== lidTo) { const was = lidTo < 20; setLid(s.lid); if (s.view === 'front' && was !== lidTo < 20) view('front'); }
@@ -53,35 +52,35 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
   }
   function setLid(deg, now) { lidTo = deg; if (now || reduced()) { lidDeg = deg; poseLid(); } dirty = true; }
   function poseLid() { L.pose(lidDeg); stale(); }
-  const outdoors = () => st?.light === 'field' && !!field_;
+  const tracing = () => !!st?.real && !!real_;
   /** Whether a part faces the camera. left: for cards, the side they are on. */
   function sees(part, left) {
-    if (!L) return true; if (outdoors() && st.view === 'underside') return part === 'bottom'; if (part === 'bottom') return camera.position.y < -40;
+    if (!L) return true; if (tracing() && st.view === 'underside') return part === 'bottom'; if (part === 'bottom') return camera.position.y < -40;
     const lid = L.lidIn; lid.updateWorldMatrix(true, false); const at = lid.localToWorld(new THREE.Vector3(0, 0, 110)), out = new THREE.Vector3(0, 1, 0).transformDirection(lid.matrixWorld), k = camera.position.clone().sub(at).normalize().dot(out);
     if (part === 'top') return k > .2; if (camera.position.y < 10) return false; if (part === 'cards') return left === undefined || (camera.position.x < -60) === left && Math.abs(camera.position.x) > 60; return lidTo >= 20 && k < -.1;
   }
   function view(name, now, mirror) {
-    let [d, t, dist] = (outdoors() ? L.fieldViews : L.views)[name === 'front' && lidTo < 20 ? 'closed' : name]; if (mirror !== undefined && d[0] < 0 !== mirror) { d = [-d[0], d[1], d[2]]; t = [-t[0], t[1], t[2]]; } const a = camera.aspect, k = Math.max(1, 1.3 / a), to = new THREE.Vector3(...t), pos = new THREE.Vector3(...d).normalize().multiplyScalar(dist * k).add(to);
+    let [d, t, dist] = (tracing() ? L.deskViews : L.views)[name === 'front' && lidTo < 20 ? 'closed' : name]; if (mirror !== undefined && d[0] < 0 !== mirror) { d = [-d[0], d[1], d[2]]; t = [-t[0], t[1], t[2]]; } const a = camera.aspect, k = Math.max(1, 1.3 / a), to = new THREE.Vector3(...t), pos = new THREE.Vector3(...d).normalize().multiplyScalar(dist * k).add(to);
     controls.maxDistance = 1500 * k;
     if (now || reduced()) { tween = null; camera.position.copy(pos); controls.target.copy(to); controls.update(); }
     else { const s0 = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)), s1 = new THREE.Spherical().setFromVector3(pos.clone().sub(to)); let dt = s1.theta - s0.theta; dt = Math.atan2(Math.sin(dt), Math.cos(dt)); tween = { t: 0, s0, s1, dt, a: controls.target.clone(), b: to }; }
     dirty = true;
   }
   controls.addEventListener('change', () => dirty = true); controls.addEventListener('start', () => tween = null);
-  // --- Field: separate path traced scene, loaded on first use
-  let field_ = null, loading = null, keep = false;
-  const kitOf = L => ({ ...L.kit, id: L.id, renderer, camera, root: L.root, base: L.base, lid: L.lid, lidIn: L.lidIn, P: L.P, state: () => st, lidDeg: () => lidDeg, fail: e => { console.warn('Field stopped:', e?.message || e); field_ = null; onFail(e); } }), sceneKey = () => L.id + L.kit.layout(st);
-  function rig() { const on = outdoors(); camera.fov = on ? 30 : 26; controls.maxPolarAngle = on ? Math.PI * .475 : Math.PI * .97; renderer.setPixelRatio(on ? Math.min(Math.max(devicePixelRatio, 1), 1.5) : ratio()); resize(); }
+  // --- Realistic: separate path traced scene, loaded on first use
+  let real_ = null, loading = null, keep = false;
+  const kitOf = L => ({ ...L.kit, id: L.id, renderer, camera, root: L.root, base: L.base, lid: L.lid, lidIn: L.lidIn, P: L.P, state: () => st, lidDeg: () => lidDeg, fail: e => { console.warn('Realistic stopped:', e?.message || e); real_ = null; onFail(e); } }), sceneKey = () => L.id + L.kit.layout(st);
+  function rig() { const on = tracing(); camera.fov = on ? 30 : 26; controls.maxPolarAngle = on ? Math.PI * .475 : Math.PI * .97; renderer.setPixelRatio(on ? Math.min(Math.max(devicePixelRatio, 1), 1.5) : ratio()); resize(); }
   function mode(old) {
-    if (st.light !== 'field') { if (old?.light === 'field' || field_?.on) { if (field_) { field_.stop(); field_.on = false; } rig(); view(st.view, true); onStatus(''); contact.stale = true; renderer.shadowMap.needsUpdate = true; } return; }
-    if (field_ && field_.key !== sceneKey()) { keep = field_.on && field_.key.startsWith(L.id); field_.stop(); field_.dispose(); field_ = null; } // another laptop or arrangement of modules is a new traced scene
-    if (field_) { field_.apply(st); if (!field_.on) enter(); return; }
-    if (loading) return; const key = sceneKey(), kit = kitOf(L); onStatus('Loading the field');
-    loading = import('./field/index.js').then(async m => { const e = await m.createField(kit, onStatus); e.key = key; loading = null; if (st.light !== 'field' || key !== sceneKey()) { e.stop(); if (key !== sceneKey()) { e.dispose(); if (st.light === 'field') mode(st); } else field_ = e; return; } field_ = e; e.apply(st); enter(); }).catch(e => { loading = null; kit.fail(e); });
+    if (!st.real) { if (old?.real || real_?.on) { if (real_) { real_.stop(); real_.on = false; } rig(); view(st.view, true); onStatus(''); contact.stale = true; renderer.shadowMap.needsUpdate = true; } return; }
+    if (real_ && real_.key !== sceneKey()) { keep = real_.on && real_.key.startsWith(L.id); real_.stop(); real_.dispose(); real_ = null; } // another laptop or arrangement of modules is a new traced scene
+    if (real_) { real_.apply(st); if (!real_.on) enter(); return; }
+    if (loading) return; const key = sceneKey(), kit = kitOf(L); onStatus('Loading Realistic');
+    loading = import('./realistic/index.js').then(async m => { const e = await m.createRealistic(kit, onStatus); e.key = key; loading = null; if (!st.real || key !== sceneKey()) { e.stop(); if (key !== sceneKey()) { e.dispose(); if (st.real) mode(st); } else real_ = e; return; } real_ = e; e.apply(st); enter(); }).catch(e => { loading = null; kit.fail(e); });
   }
-  function enter() { field_.on = true; rig(); if (!keep) view(st.view, true); keep = false; field_.start(); }
+  function enter() { real_.on = true; rig(); if (!keep) view(st.view, true); keep = false; real_.start(); }
   const draw = () => {
-    if (outdoors()) { field_.present(); dirty = false; return; }
+    if (tracing()) { real_.present(); dirty = false; return; }
     const below = camera.position.y < 0; scene.environmentRotation.x = below ? Math.PI : 0; scene.environmentIntensity = below ? .88 : 1; // move the softboxes below the laptop for the underside
     if (contact.stale) { contact.update(); }
     renderer.render(scene, camera); dirty = false;
@@ -92,12 +91,12 @@ export async function createScene(canvas, reduced, onStatus = () => {}, onFail =
     if (Math.abs(lidDeg - lidTo) > .05) { lidDeg += (lidTo - lidDeg) * (1 - Math.exp(-dt * 7)); if (Math.abs(lidDeg - lidTo) <= .05) lidDeg = lidTo; poseLid(); dirty = true; }
     if (tween) { tween.t = Math.min(1, tween.t + dt / .8); const e = 1 - (1 - tween.t) ** 3, { s0, s1, dt: w } = tween; controls.target.lerpVectors(tween.a, tween.b, e); camera.position.setFromSpherical(new THREE.Spherical(s0.radius + (s1.radius - s0.radius) * e, s0.phi + (s1.phi - s0.phi) * e, s0.theta + w * e)).add(controls.target); camera.lookAt(controls.target); dirty = true; if (tween.t === 1) tween = null; }
     else controls.update();
-    if (dirty) { if (outdoors()) { dirty = false; field_.moved(); if (!field_.ready) renderer.render(scene, camera); } else draw(); }
+    if (dirty) { if (tracing()) { dirty = false; real_.moved(); if (!real_.ready) renderer.render(scene, camera); } else draw(); }
   }
-  function resize() { const r = canvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return; const first = camera.aspect === 1; renderer.setSize(r.width, r.height, false); const old = camera.aspect; camera.aspect = r.width / r.height; innerWidth > 860 ? camera.setViewOffset(r.width, r.height, 0, 26, r.width, r.height) : camera.clearViewOffset(); camera.updateProjectionMatrix(); if (st && !first && Math.abs(old - camera.aspect) > .15) view(st.view, true); field_?.resize(); dirty = true; }
+  function resize() { const r = canvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return; const first = camera.aspect === 1; renderer.setSize(r.width, r.height, false); const old = camera.aspect; camera.aspect = r.width / r.height; innerWidth > 860 ? camera.setViewOffset(r.width, r.height, 0, 26, r.width, r.height) : camera.clearViewOffset(); camera.updateProjectionMatrix(); if (st && !first && Math.abs(old - camera.aspect) > .15) view(st.view, true); real_?.resize(); dirty = true; }
   new ResizeObserver(resize).observe(canvas.parentElement); resize();
   return {
-    apply, view, sees, setLid, draw, get field() { return field_; },
+    apply, view, sees, setLid, draw, get real() { return real_; },
     basePoint(x, y, z) { L.base.updateWorldMatrix(true, false); camera.updateMatrixWorld(); const q = L.base.localToWorld(new THREE.Vector3(x, y, z)).project(camera); return [(q.x + 1) / 2 * canvas.width, (1 - q.y) / 2 * canvas.height]; },
     markMask: () => L.markMask(), mark(on) { L.mark(on); dirty = true; },
     lidPoint(x, y, z) { L.lidIn.updateWorldMatrix(true, false); camera.updateMatrixWorld(); const q = L.lidIn.localToWorld(new THREE.Vector3(x, y, z)).project(camera); return [(q.x + 1) / 2 * canvas.width, (1 - q.y) / 2 * canvas.height]; },

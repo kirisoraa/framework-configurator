@@ -88,10 +88,10 @@ export async function laptop13({ tex, small, maxT }) {
   function lightPower() { const on = st.power && lidDeg > 2, dark = st.light === 'night'; ringM.emissiveIntensity = on ? (dark ? .85 : 1.1) : 0; spillM.opacity = dark ? .13 : .16; spill.visible = on; }
   function pose(deg) { lidDeg = deg; lightPower(); lid.rotation.x = -lidDeg * Math.PI / 180; const on = lidDeg > 2; legends.position.y = on ? .03 : -.02; scr.visible = st.screen && on; glowL.intensity = on && st.screen ? (st.light === 'night' ? 1.1 : .12) * Math.min(1, lidDeg / 60) : 0; halo.visible = st.backlight && on; }
   const views = { front: [[.46, .4, 1], [0, 80, 66], 900], keyboard: [[0, 1.15, .62], [0, 10, 104], 640], lid: [[.55, .42, -1], [0, 88, 10], 900], underside: [[0, -1, -.11], [0, 10, 114], 770], closed: [[.46, .5, 1], [0, 8, 108], 720] };
-  const fieldViews = { front: [[.4, .2, 1], [-16, 80, 40], 730], keyboard: [[-.1, .92, .86], [0, 12, 92], 560], lid: [[.62, .3, -1], [0, 86, 10], 850], underside: [[0, 1, .62], [0, 10, 112], 660], closed: [[.46, .34, 1], [0, 10, 112], 640] };
+  const deskViews = { front: [[.4, .2, 1], [-16, 80, 40], 730], keyboard: [[-.1, .92, .86], [0, 12, 92], 560], lid: [[.62, .3, -1], [0, 86, 10], 850], underside: [[0, 1, .62], [0, 10, 112], 660], closed: [[.46, .34, 1], [0, 10, 112], 640] };
   return {
-    id: '13', root: laptop, base, lid, lidIn, P, maxLid: 180, shadow: 300, views, fieldViews, apply, pose, amb,
-    /** What Field needs. skip: meshes it draws itself. rest: height and tilt on the table, and the height when it lies upside down. */
+    id: '13', root: laptop, base, lid, lidIn, P, maxLid: 180, shadow: 300, views, deskViews, apply, pose, amb,
+    /** What Realistic needs. skip: meshes it draws itself. rest: height and tilt on the table, and the height when it lies upside down. */
     kit: { keys, f, cardIn, wall, screwM, rubber, skip: new Set([legends, under, halo, spill, scr, inner]), rest: () => ({ y: 13.49, tilt: .0046, flipped: 5.13 }), layout: () => '' },
     markMask: () => ({ canvas: drawMark(), ...MARK }), mark(on) { markOn.value = +on; },
     info: () => { const c = n => { const m = P[n].material; return { color: '#' + m.color.getHexString(), transmission: m.transmission || 0, metalness: m.metalness }; }; return { bezel: c('lid_bezel'), switches: [c('lid_switch_mic'), c('lid_switch_cam')], logo: c('lid_logo'), top: c('lid_cover'), deck: c('base_deck'), bottom: c('base_bottom'), cards: [1, 2, 3, 4].map(i => c(`card_${i}`)), key: c('key_2_3'), keyAccent: c('key_1_0'), keyAccent2: c('key_5_2'), legends: legends.visible,

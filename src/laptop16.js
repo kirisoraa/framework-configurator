@@ -144,11 +144,11 @@ export async function laptop16({ tex, small, maxT }) {
   function lightPower() { const on = st.power && lidDeg > 2; ringM.emissiveIntensity = on ? (st.light === 'night' ? .85 : 1.1) : 0; spill.visible = on; }
   function pose(deg) { lidDeg = deg; lightPower(); lid.rotation.x = -deg * Math.PI / 180; const on = deg > 2; scr.visible = st.screen && on; glowL.intensity = on && st.screen ? (st.light === 'night' ? 1.1 : .12) * Math.min(1, deg / 60) : 0; for (const b of sheets) b.halo.visible = st.backlight && on; }
   const views = { front: [[.46, .4, 1], [0, 86, 92], 1070], keyboard: [[0, 1.15, .5], [0, 8, 136], 760], lid: [[.55, .42, -1], [0, 100, 20], 1060], underside: [[0, -1, -.11], [0, 10, 128], 900], closed: [[.46, .5, 1], [0, 8, 130], 850] };
-  const fieldViews = { front: [[.4, .2, 1], [-16, 88, 60], 860], keyboard: [[-.1, .92, .8], [0, 12, 122], 670], lid: [[.62, .3, -1], [0, 100, 10], 1000], underside: [[0, 1, .62], [0, 10, 132], 780], closed: [[.46, .34, 1], [0, 10, 132], 750] };
+  const deskViews = { front: [[.4, .2, 1], [-16, 88, 60], 860], keyboard: [[-.1, .92, .8], [0, 12, 122], 670], lid: [[.62, .3, -1], [0, 100, 10], 1000], underside: [[0, 1, .62], [0, 10, 132], 780], closed: [[.46, .34, 1], [0, 10, 132], 750] };
   const look = n => { const m = P[n].material; return { color: '#' + m.color.getHexString(), transmission: m.transmission || 0, metalness: m.metalness }; };
   return {
-    id: '16', root, base, lid, lidIn, P, maxLid: 155, shadow: 340, views, fieldViews, apply, pose, amb,
-    /** What Field needs. skip: meshes it draws itself. layout: which parts stand where; a change means a new traced scene. */
+    id: '16', root, base, lid, lidIn, P, maxLid: 155, shadow: 340, views, deskViews, apply, pose, amb,
+    /** What Realistic needs. skip: meshes it draws itself. layout: which parts stand where; a change means a new traced scene. */
     kit: { groups: G, inner, sheets, cardIn, wall, foot, footF, boardM, litM, mats: { plastic, frameM, mag, trimM, alu, padM, ringM }, skip: new Set([spill, scr, inner, back[1], ...sheets.flatMap(b => [b.legends, b.under, b.halo]).filter(Boolean)]), rest, layout: s => [s.position, s.beside, s.beside === 'small' ? s.modules.map(m => +!!MODULE[m].led).join('') : '', s.touchpad, s.touchpad === 'three' ? s.pad : '', s.bay].join() },
     markMask: () => ({ canvas: drawMark(), ...MARK }), mark(on) { markOn.value = +on; },
     info: () => ({ bezel: look('lid_bezel'), switches: [look('lid_switch_mic'), look('lid_switch_cam')], logo: look('lid_logo'), cards: names.map(look), key: look('key_2_3'), legends: main.legends.visible, screen: scr.visible, backlight: main.under.material.emissiveIntensity, power: { ring: ringM.emissiveIntensity, spill: spill.visible }, lidDeg, shown: Object.fromEntries(Object.entries(G).filter(([, g]) => g.visible).map(([k, g]) => [k, +g.position.x.toFixed(3)])), modules: ['mod_a', 'mod_b'].map(look) }),

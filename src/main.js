@@ -19,7 +19,7 @@ function look(part, left) { if (!scene || scene.sees(part, left)) return; const 
 /** Resolves when the change is on screen. Only switching to a laptop for the first time has to load something. */
 async function set(patch, { hash = true } = {}) {
   const before = state, viewChanged = patch.view && patch.view !== state.view, other = patch.model !== state.model && MODELS[patch.model];
-  state = clean(patch, other ? { ...(last[patch.model] || other.defaults), light: state.light, view: state.view, lid: Math.min(state.lid, other.maxLid), screen: state.screen, backlight: state.backlight, power: state.power } : state); last[state.model] = state; if (state.lid > 5) openLid = state.lid; if (other) slot = side = -1;
+  state = clean(patch, other ? { ...(last[patch.model] || other.defaults), light: state.light, real: state.real, view: state.view, lid: Math.min(state.lid, other.maxLid), screen: state.screen, backlight: state.backlight, power: state.power } : state); last[state.model] = state; if (state.lid > 5) openLid = state.lid; if (other) slot = side = -1;
   if (hash) writeHash(); sync(); if (!scene) return;
   const now = state, busy = other && setTimeout(() => { $('#load').textContent = 'Loading model'; $('#load').hidden = false; }, 150);
   try { const done = scene.apply(now); if (viewChanged && !other) scene.view(now.view); await done; }
@@ -64,11 +64,17 @@ for (const [id, m] of Object.entries(MODELS)) { const b = radio(m.name); b.datas
 pickOne($('#models'), 'Laptop');
 // --- toolbar
 function seg(label, items, one = true) { const s = el('div', { className: one ? 'seg' : 'seg flip' }); if (one) pickOne(s, label); else { s.setAttribute('role', 'group'); s.setAttribute('aria-label', label); } for (const [text, on, fn, key, val] of items) { const b = one ? radio(text) : el('button', { type: 'button' }, text); b.dataset.opt = key; b.dataset.val = val; b.onclick = fn; syncs.push(() => one ? check(b, on()) : b.setAttribute('aria-pressed', on())); s.append(b); } return s; }
-const more = el('button', { type: 'button', id: 'more', 'aria-expanded': 'false' }, 'View and lid'); more.onclick = () => more.setAttribute('aria-expanded', $('#tools').classList.toggle('open')); // only shown where the toolbar would push the colors off the screen
+const more = el('button', { type: 'button', id: 'more', 'aria-expanded': 'false', 'aria-label': 'View and lid' }, 'View', el('span', {}, ' and lid')); more.onclick = () => more.setAttribute('aria-expanded', $('#tools').classList.toggle('open')); // only shown where the toolbar would push the colors off the screen
 $('#tools').append(
-  seg('Lighting', Object.entries(LIGHT).map(([k, n]) => [n, () => state.light === k, () => set({ light: k }), 'light', k])), more,
+  seg('Lighting', Object.entries(LIGHT).map(([k, n]) => [n, () => state.light === k, () => set({ light: k }), 'light', k])),
+  seg('Rendering', [['Realistic', () => state.real, () => set({ real: !state.real }), 'real', 'toggle']], false), more,
   seg('View', Object.entries(VIEW).map(([k, n]) => [n, () => state.view === k, () => { set({ view: k }); scene?.view(k); }, 'view', k])),
   seg('Laptop', [['Lid open', () => state.lid > 5, () => set({ lid: state.lid > 5 ? 0 : openLid }), 'lid', 'toggle'], ['Screen', () => state.screen, () => set({ screen: !state.screen }), 'screen', 'toggle'], ['Backlight', () => state.backlight, () => set({ backlight: !state.backlight }), 'backlight', 'toggle'], ['Power light', () => state.power, () => set({ power: !state.power }), 'power', 'toggle']], false));
+const HEAVY = 'Realistic works your graphics card hard. Older devices can slow down, and batteries drain faster.';
+{ const b = $('button[data-opt=real]'); b.title = HEAVY; b.setAttribute('aria-describedby', 'heavy'); }
+// The warning shows once per visit, however Realistic was turned on
+let warned = false; const note = $('#note'); $('#note-text').textContent = $('#heavy').textContent = HEAVY; $('#note-ok').onclick = () => { note.hidden = true; }; $('#note-off').onclick = () => { note.hidden = true; set({ real: false }); };
+syncs.push(() => { if (!state.real) note.hidden = true; else if (!warned) { warned = true; note.hidden = false; setTimeout(() => { if (!note.contains(document.activeElement)) note.hidden = true; }, 12000); } });
 $('#copy').onclick = async () => {
   hashAt = 0; writeHash(); const link = location.href.split('#')[0] + '#' + toHash(state); let ok = false;
   try { await navigator.clipboard.writeText(link); ok = true; } catch { const t = el('textarea', { value: link }); document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } t.remove(); $('#copy').focus(); }
@@ -78,9 +84,9 @@ $('#save').onclick = () => { if (!scene) return; scene.draw(); try { $('#c').toB
 $('#reset').onclick = () => { slot = side = -1; const was = structuredClone(state), d = structuredClone(MODELS[state.model].defaults); set(d); scene?.view(d.view); say('Reset to defaults.', () => { set(was); scene?.view(was.view); $('#reset').focus(); }); };
 addEventListener('hashchange', () => { const n = fromHash(location.hash), v = n.view !== state.view; set(n, { hash: false }); if (v) scene?.view(n.view); });
 sync();
-const app = window.__app = { ready: false, set, get: () => structuredClone(state), view: (n, now) => { set({ view: n }); scene.view(state.view, now); }, lid: d => set({ lid: d }), info: () => scene.info(), settled: () => scene.settled(), get field() { return scene?.field; }, get scene() { return scene; } };
+const app = window.__app = { ready: false, set, get: () => structuredClone(state), view: (n, now) => { set({ view: n }); scene.view(state.view, now); }, lid: d => set({ lid: d }), info: () => scene.info(), settled: () => scene.settled(), get real() { return scene?.real; }, get scene() { return scene; } };
 (async () => { try {
-  const made = await createScene($('#c'), () => mq.matches || !!app.still, t => { $('#status').textContent = t; }, () => { set({ light: 'studio' }); say('Field could not start here, so this is Studio.'); }); await made.apply(state); scene = made; scene.apply(state); scene.view(state.view, true); scene.start(); $('#load').hidden = true;
+  const made = await createScene($('#c'), () => mq.matches || !!app.still, t => { $('#status').textContent = t; }, () => { set({ real: false }); say('Realistic could not start on this device.'); }); await made.apply(state); scene = made; scene.apply(state); scene.view(state.view, true); scene.start(); $('#load').hidden = true;
   $('#c').addEventListener('keydown', e => { const d = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (d) { e.preventDefault(); scene.orbit(...d); } if (e.key === '+' || e.key === '=') scene.orbit(0, 0, .9); if (e.key === '-') scene.orbit(0, 0, 1.1); });
   requestAnimationFrame(() => requestAnimationFrame(() => { app.ready = true; document.body.classList.add('ready'); }));
 } catch (e) { console.error(e); $('#load').textContent = 'The 3D preview could not start. Check that WebGL is enabled, then reload.'; } })();

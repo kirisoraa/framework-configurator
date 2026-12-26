@@ -1,4 +1,4 @@
-// "Field": the laptop on a wooden table outdoors, path traced. Loaded only when it is first chosen.
+// "Realistic": the laptop on a desk indoors, by day or at night, path traced. Loaded only when it is first chosen.
 import * as THREE from 'three';
 import { WebGLPathTracer } from 'three-gpu-pathtracer/src/core/WebGLPathTracer.js';
 import { RenderTarget2DArray } from 'three-gpu-pathtracer/src/uniforms/RenderTarget2DArray.js';
@@ -8,27 +8,30 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { BEZEL, KEYBOARD, METAL, CARD } from '../options.js';
 import { ACCENT, ACCENT2, drawLegends, drawSwitches } from '../keyboard.js';
-import { boxUV, make, merge, hingeStrip, table, innards, TILE } from './geometry.js';
+import { boxUV, make, merge, hingeStrip, desk, innards, TILE } from './geometry.js';
 import { random, blasted, pebble, image } from './textures.js';
 import { parts16 } from './parts16.js';
 import { poser } from './pose.js';
 import * as S from './shaders.js';
 
-const ROT = 24.8 * Math.PI / 180, wait = ms => new Promise(r => setTimeout(r, ms));
-export async function createField(kit, onStatus) {
+const ROT = 50 * Math.PI / 180, // turns the room: sofa and floor lamp behind the laptop, window to the right
+  adapted = x => x && 1.25 * x ** .4, // small lights look brighter once the eye is used to the dark
+  wait = ms => new Promise(r => setTimeout(r, ms));
+export async function createRealistic(kit, onStatus) {
   const { renderer, camera, base, lidIn, P, keys, f } = kit, wide = kit.id === '16', gl = renderer.getContext();
   if (!renderer.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float') || !gl.getExtension('OES_texture_float_linear')) throw new Error('float targets missing');
   const phone = Math.min(innerWidth, innerHeight) < 600, size = phone ? 1024 : 2048, quad = new FullScreenQuad(null);
   const pass = (m, target) => { const old = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(target); quad.material = m; quad.render(renderer); renderer.setRenderTarget(old); renderer.autoClear = ac; };
   const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...o });
   // A shader this browser cannot compile must end in the plain message, not in a black picture
-  let broken = false; renderer.debug.onShaderError = (g, program, vs, fs) => { broken = true; console.warn('Field shader:', (g.getProgramInfoLog(program) || g.getShaderInfoLog(fs) || g.getShaderInfoLog(vs) || '').slice(0, 400)); };
+  let broken = false; renderer.debug.onShaderError = (g, program, vs, fs) => { broken = true; console.warn('Realistic shader:', (g.getProgramInfoLog(program) || g.getShaderInfoLog(fs) || g.getShaderInfoLog(vs) || '').slice(0, 400)); };
   // --- images
-  const [hdr, sky, wood, woodN, woodR] = await Promise.all([bytes('field/field_1k.hdr').then(panorama), image('field/field_bg.jpg'), image('field/wood_planks_diffuse.jpg', true), image('field/wood_planks_nor_gl.jpg'), image('field/wood_planks_rough.jpg')]);
-  const env = daylight(hdr); await wait(0);
-  const bw = Math.min(phone ? 2048 : 3072, renderer.capabilities.maxTextureSize), bg = rt(bw, bw / 2, { wrapS: THREE.RepeatWrapping }), bt = rt(bw, bw / 2, { wrapS: THREE.RepeatWrapping });
-  { const a = S.backdrop(), b = S.blurPass(); a.uniforms.map.value = sky; pass(a, bg); for (const [x, y, s, d] of [[1 / bw, 0, bg, bt], [0, 2 / bw, bt, bg]]) { b.uniforms.map.value = s.texture; b.uniforms.dir.value.set(x, y); pass(b, d); } bt.dispose(); sky.image.close?.(); sky.dispose(); a.dispose(); b.dispose(); }
-  bg.texture.mapping = env.mapping = THREE.EquirectangularReflectionMapping; await wait(0);
+  const rooms = {}, room = name => rooms[name] ??= (async () => { // light and out-of-focus background, by day and at night
+    const [hdr, photo] = await Promise.all([bytes(`desk/${name}.hdr`).then(panorama), image(`desk/${name}.jpg`)]), bg = rt(photo.image.width, photo.image.height, { wrapS: THREE.RepeatWrapping }), a = S.backdrop();
+    a.uniforms.map.value = photo; pass(a, bg); a.dispose(); photo.image.close?.(); photo.dispose(); bg.texture.mapping = hdr.mapping = THREE.EquirectangularReflectionMapping; return { env: hdr, bg };
+  })().catch(e => { delete rooms[name]; throw e; });
+  const roomOf = s => s.light === 'night' ? 'night' : 'day'; let lit = roomOf(kit.state()), shownRoom = lit;
+  const [first, oak, oakN, oakR] = await Promise.all([room(lit), image('desk/oak.jpg', true), image('desk/oak_normal.jpg'), image('desk/oak_rough.jpg')]); await wait(0);
   const N = phone ? 512 : 1024, blast = blasted(N, TILE); await wait(0); const peb = pebble(N, 12); await wait(0);
   const canvasTex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
   let legendMaps, switchMap; if (!wide) { const LG = drawLegends(keys, size * 2), half = i => { const c = document.createElement('canvas'); c.width = LG.width / 2; c.height = LG.height; c.getContext('2d').drawImage(LG, -i * LG.width / 2, 0); return canvasTex(c); }; legendMaps = [half(0), half(1)]; switchMap = canvasTex(drawSwitches(keys, size)); }
@@ -38,8 +41,8 @@ export async function createField(kit, onStatus) {
   if (!wide) { for (const n of ['cover', 'deck', 'pad', 'power', 'bottom']) mat(n, { metalness: 1, ...grain(n === 'pad' || n === 'power' ? .5 : 1) });
   for (const n of ['bezel', 'relief', 'strip', 'key', 'key1', 'key2']) mat(n, grain(.35, false)); mat('stripFace', { normalMap: peb }); mat('stripFloor'); for (let i = 1; i < 5; i++) mat(`card${i}`, grain(.4, false));
   for (const i of [0, 1]) mat(`legend${i}`, { map: legendMaps[i], transparent: true, roughness: .6 });
-  mat('logo', { roughness: .1 }); mat('brk', { roughness: .8 }); mat('under', { roughness: .6 }); mat('ring', { color: '#c4c6c8', roughness: .4 }); mat('screw', { metalness: 1, roughness: .32 }); mat('screen', { color: '#1e1f20', roughness: .3, specularIntensity: .8 }); }
-  const wm = o => mat(`wood${o.i}`, { color: o.c, map: wood, normalMap: woodN, normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: woodR, roughness: 1 });
+  mat('logo', { roughness: .1 }); mat('brk', { roughness: .8 }); mat('under', { roughness: .6 }); mat('ring', { color: '#c4c6c8', roughness: .4 }); mat('screw', { metalness: 1, roughness: .32 }); mat('screen', { color: '#1e1f20', roughness: .42, specularIntensity: .5 }); }
+  mat('desk', { color: '#fff', map: oak, normalMap: oakN, normalScale: new THREE.Vector2(.7, .7), roughnessMap: oakR, roughness: 1 });
   const m = (c, r, k = 0) => new THREE.MeshPhysicalMaterial({ color: c, roughness: r, metalness: k, side: THREE.DoubleSide });
   const I = { steel: m('#eeece7', .3, 1), dull: m('#8b8c8c', .42, 1), magnet: m('#f4f3f0', .2, 1), tray: m('#8b8d8f', .6), tape: m('#4b4d50', .42), tape2: m('#606368', .3), foam: m('#0c0d0e', .95), pcb: m('#16241c', .45), chip: m('#101112', .4), gold: m('#d0a050', .28, 1), tan: m('#a08a6c', .5), ribbon: m('#a8692c', .35), pad: m('#8f8878', .35, .8), back: m('#141516', .7) };
   // --- geometry from the studio model
@@ -65,9 +68,8 @@ export async function createField(kit, onStatus) {
   const scene = new THREE.Scene(), laptop = new THREE.Group(), lidRoot = new THREE.Group(), baseRoot = new THREE.Group(), lidGeo = new THREE.Group(); lidRoot.add(lidGeo); laptop.add(baseRoot, lidRoot); scene.add(laptop); lidRoot.position.copy(kit.lid.position); lidGeo.position.copy(lidIn.position);
   const meshes = [], mesh = (parent, g, o) => { const q = new THREE.Mesh(g, o); parent.add(q); meshes.push(q); q.uuid = (parent === lidGeo ? '2' : parent === baseRoot ? '1' : '0') + q.uuid; }; // the generator sorts by uuid: table, base, lid
   for (const [g, root] of [['base', baseRoot], ['lid', lidGeo]]) for (const [o, l] of groups[g]) mesh(root, merge(l), o);
-  const TINT = [1, .93, 1.05, .9, 1.02, .96].map(k => new THREE.Color().setRGB(1.12 * k, 1.38 * k, 2 * k)); 
-  table(random(5)).forEach((g, i) => mesh(scene, g, wm({ i, c: TINT[i] })));
-  scene.environment = env; scene.background = bg.texture; scene.environmentRotation.y = scene.backgroundRotation.y = ROT;
+  for (const [g, o] of desk(slot.desk, m)) mesh(scene, g, o);
+  scene.environment = first.env; scene.background = first.bg.texture; scene.environmentRotation.y = scene.backgroundRotation.y = ROT;
   // --- path tracer
   const warn = console.warn; console.warn = (...a) => /WebGLPathTracer/.test(a[0]) || warn(...a); const pt = new WebGLPathTracer(renderer); console.warn = warn;
   pt.textureSize.set(size, size); pt.synchronizeRenderSize = false; pt.renderToCanvas = false; pt.filterGlossyFactor = .6; const full = pt._pathTracer, low = pt._lowResPathTracer, shader = full.material, bank = new RenderTarget2DArray(); low.material = shader; shader.textures = bank.texture; // kept here because the library offers no way to free it
@@ -80,12 +82,12 @@ export async function createField(kit, onStatus) {
   shader.fragmentShader = shader.fragmentShader.replace('gl_FragColor.a *= opacity;', 'gl_FragColor.rgb=any(isnan(gl_FragColor.rgb))||any(isinf(gl_FragColor.rgb))?vec3(0.):min(gl_FragColor.rgb,vec3(9.));\ngl_FragColor.a *= opacity;');
   const blend = !!gl.getExtension('EXT_float_blend'); full.alpha = low.alpha = !blend;
   const target3 = float => { const t = new THREE.WebGLRenderTarget(4, 4, { count: float ? 3 : 2, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: float }); if (float) t.textures[1].type = THREE.FloatType; else for (const x of t.textures) x.minFilter = x.magFilter = THREE.LinearFilter; return t; };
-  let G = [target3(true), target3(true)], L = [rt(4, 4), rt(4, 4)], H = [rt(4, 4), rt(4, 4)]; const lowG = target3(true), seeded = target3(false), res = S.resolve(), acc = S.accumulate(), pre = S.present(), sow = S.seed(), skyM = S.guideSky(), skyQ = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), skyM); skyQ.frustumCulled = false; const skyS = new THREE.Scene(); skyS.add(skyQ); skyM.uniforms.map.value = bg.texture; for (const x of [acc, pre, sow]) x.uniforms.still && (x.uniforms.still.value = full.target.texture);
+  let G = [target3(true), target3(true)], L = [rt(4, 4), rt(4, 4)], H = [rt(4, 4), rt(4, 4)]; const lowG = target3(true), seeded = target3(false), res = S.resolve(), acc = S.accumulate(), pre = S.present(), sow = S.seed(), skyM = S.guideSky(), skyQ = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), skyM); skyQ.frustumCulled = false; const skyS = new THREE.Scene(); skyS.add(skyQ); skyM.uniforms.map.value = first.bg.texture; for (const x of [acc, pre, sow]) x.uniforms.still && (x.uniforms.still.value = full.target.texture);
   const white = new THREE.Color('#fff'), guides = meshes.map((q, i) => { const g = S.guide(), slotted = q.material; g.uniforms.id.value = (q.parent === lidGeo ? 2 : q.parent === baseRoot ? 1 : 0) * 128 + i % 127 + 1; return { q, o: slotted, g, key: null, changed: false }; });
   // how many frames of light to keep: long on matte surfaces, short where reflections move
   const span = o => o.transmission > .5 ? 14.5 : o.metalness > .5 ? 14 : o.roughness < .3 ? 9 : 32;
   function syncGuides() { let any = false; for (const x of guides) { const { o, g } = x, q = g.uniforms; o.transmission > .5 ? q.color.value.copy(o.attenuationColor).lerp(white, .25) : q.color.value.copy(o.color); q.emissive.value.copy(o.emissive).multiplyScalar(o.emissiveIntensity); q.map.value = o.map; q.emissiveMap.value = o.emissiveMap; q.flags.value.set(o.map ? 1 : 0, o.emissiveMap ? 1 : 0, o.transparent ? o.opacity : 1); const key = [o.color.getHex(), o.transmission, o.attenuationColor.getHex(), o.roughness, o.metalness, o.opacity, !!o.map].join(); if (x.key !== null && x.key !== key) x.changed = any = true; x.key = key; } return any; }
-  let max = phone ? 200 : 320, state = null, active = false, mode = 'move', need = true, lastMove = 0, scale = phone ? .3 : .45, fence = null, sent = 0, onDone = null, shown = 0,  moved = [1], timer = 0, lidDeg = null, flipped = null, ready = false, stats = { refit: 0, builds: 0, moves: [], passMs: 0, compile: 0 }, passStart = 0, stopped = false, status = null, slow = false;
+  let max = phone ? 200 : 320, state = null, gone = false, active = false, mode = 'move', need = true, lastMove = 0, scale = phone ? .3 : .45, fence = null, sent = 0, onDone = null, shown = 0,  moved = [1], timer = 0, lidDeg = null, flipped = null, ready = false, stats = { refit: 0, builds: 0, moves: [], passMs: 0, compile: 0 }, passStart = 0, stopped = false, status = null, slow = false;
   const say = t => { if (t !== status) { status = t; onStatus(t); } };
   function pose() { // hinge angle, and upside down with the lid closed for the underside view
     const flip = state.view === 'underside', deg = flip ? 0 : kit.lidDeg(); if (deg === lidDeg && flip === flipped) return false; moved = flip !== flipped ? [0, 1] : [1]; lidDeg = deg; flipped = flip; lidRoot.rotation.x = -deg * Math.PI / 180;
@@ -98,7 +100,7 @@ export async function createField(kit, onStatus) {
   /** The view with one shared subpixel offset for the whole image. */
   function aim(w, h, i) { eye.matrixWorld.copy(camera.matrixWorld); eye.matrixWorldInverse.copy(camera.matrixWorldInverse); eye.projectionMatrix.copy(camera.projectionMatrix); eye.projectionMatrix.elements[8] += (halton(i, 2) - .5) * 2 / w; eye.projectionMatrix.elements[9] += (halton(i, 3) - .5) * 2 / h; eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert(); return eye; }
   function drawGuide(t) {
-    const old = renderer.getRenderTarget(), ac = renderer.autoClear; skyM.uniforms.inv.value.copy(eye.projectionMatrixInverse); skyM.uniforms.cam.value.copy(eye.matrixWorld); skyM.uniforms.rot.value.setFromMatrix4(new THREE.Matrix4().makeRotationY(ROT).invert());
+    const old = renderer.getRenderTarget(), ac = renderer.autoClear; skyM.uniforms.inv.value.copy(eye.projectionMatrixInverse); skyM.uniforms.cam.value.copy(eye.matrixWorld); skyM.uniforms.rot.value.setFromMatrix4(new THREE.Matrix4().makeRotationY(scene.backgroundRotation.y).invert());
     const b = scene.background, e = scene.environment, sm = renderer.shadowMap.enabled; scene.background = scene.environment = null; for (const { q, o, g, changed } of guides) { q.material = g; q.visible = !(o.transparent && !o.opacity); g.uniforms.cap.value = span(o) * (changed ? -1 : 1); }
     renderer.setRenderTarget(t); renderer.autoClear = false; renderer.clear(); renderer.render(skyS, eye); renderer.render(scene, eye); renderer.shadowMap.enabled = sm; for (const { q, o } of guides) { q.material = o; q.visible = true; } scene.background = b; scene.environment = e; renderer.setRenderTarget(old); renderer.autoClear = ac;
   }
@@ -130,7 +132,7 @@ export async function createField(kit, onStatus) {
     if (!active || document.hidden || !poll()) return; const now = performance.now(); if (broken) throw new Error('shader not supported');
     if (need) return moveFrame(); if (mode === 'move') { if (now - lastMove < 260) return moveFrame(); startStill(); }
     if (stopped) return; const before = Math.floor(full.samples + 1e-3); full.update(); const n = Math.floor(full.samples + 1e-3);
-    if (n > before) { if (n < 12 || performance.now() - shown > 160 || n >= max) show(); say(n >= max ? '' : slow && n < 3 ? 'Field is slow on this device.' : `Rendering ${Math.round(n / max * 100)} %`); if (n >= max) { stopped = true; stats.doneAt = performance.now(); } }
+    if (n > before) { if (n < 12 || performance.now() - shown > 160 || n >= max) show(); say(n >= max ? '' : slow && n < 3 ? 'Realistic is slow on this device.' : `Rendering ${Math.round(n / max * 100)} %`); if (n >= max) { stopped = true; stats.doneAt = performance.now(); } }
     mark(() => { if (n > before) { stats.passMs = performance.now() - passStart; passStart = performance.now(); slow = stats.passMs > 4000; tile(stats.passMs); } });
   }
   function pump() { clearTimeout(timer); if (!active || document.hidden) return; try { step(); } catch (e) { active = false; kit.fail(e); return; } if (!stopped || need || fence) timer = setTimeout(pump, fence ? 3 : 0); else timer = 0; }
@@ -146,8 +148,13 @@ export async function createField(kit, onStatus) {
   }
   function apply(s) {
     const old = state; state = s; const lidOn = kit.lidDeg() > 2; wide ? own.paint(s) : paint13(s);
-    slot.ring.emissive.set('#f6f8ff'); slot.ring.emissiveIntensity = s.power && lidOn ? .75 : 0; slot.screen.emissive.set('#fff'); slot.screen.emissiveMap = kit.wall; slot.screen.emissiveIntensity = s.screen && lidOn ? 1.05 : 0;
+    slot.ring.emissive.set('#f6f8ff'); slot.ring.emissiveIntensity = s.power && lidOn ? .75 : 0; if (s.light === 'night') for (const o of Object.values(slot)) if (o !== slot.screen && o.emissiveMap !== undefined && o.emissive.getHex()) o.emissiveIntensity = adapted(o.emissiveIntensity); slot.screen.emissive.set('#fff'); slot.screen.emissiveMap = kit.wall; slot.screen.emissiveIntensity = s.screen && lidOn ? (s.light === 'night' ? .8 : 1.05) : 0; relight(s);
     if (old) { const t = performance.now(); pt.updateMaterials(); stats.materials = performance.now() - t; touch(120); }
+  }
+  /** Changes the light in the room. Nothing in the scene moves, so nothing has to be rebuilt. */
+  function relight(s) {
+    const name = roomOf(s); if (name === lit) return; lit = name;
+    room(name).then(({ env, bg }) => { if (lit !== name || gone) return; shownRoom = name; scene.environment = env; scene.background = skyM.uniforms.map.value = bg.texture; pt.updateEnvironment(); prev.valid = false; touch(120); }).catch(e => { if (!gone) { console.warn('Room not loaded:', e?.message || e); say('This light could not be loaded.'); } });
   }
   function paint13(s) {
     const B = BEZEL[s.bezel], K = KEYBOARD[s.keyboard];
@@ -168,21 +175,13 @@ export async function createField(kit, onStatus) {
     check: () => mover.check(),
     /** Frees everything on the graphics chip. The studio model keeps its own geometry and textures. */
     dispose() {
-      document.removeEventListener('visibilitychange', awake); if (fence) { gl.deleteSync(fence); fence = null; } pt.dispose(); low.dispose(); quad.dispose(); bank.dispose();
-      for (const t of [bg, ...G, ...L, ...H, lowG, seeded]) t.dispose(); for (const x of [acc, res, pre, sow, skyM, ...guides.map(g => g.g)]) x.dispose(); skyQ.geometry.dispose();
+      gone = true; document.removeEventListener('visibilitychange', awake); if (fence) { gl.deleteSync(fence); fence = null; } pt.dispose(); low.dispose(); quad.dispose(); bank.dispose();
+      for (const p of Object.values(rooms)) p.then(({ env, bg }) => { env.dispose(); bg.dispose(); }, () => {}); for (const t of [...G, ...L, ...H, lowG, seeded]) t.dispose(); for (const x of [acc, res, pre, sow, skyM, ...guides.map(g => g.g)]) x.dispose(); skyQ.geometry.dispose();
       const free = v => { if (v?.isTexture || v?.isWebGLRenderTarget) v.dispose(); }, U = shader.uniforms; for (const { value: v } of Object.values(U)) { if (v === kit.wall) continue; free(v); if (v && !v.isTexture && typeof v === 'object') for (const w of Object.values(v)) free(w); } for (const v of Object.values(pt)) free(v);
-      const maps = new Set([env, wood, woodN, woodR, blast.normal, blast.rough, peb]); for (const q of meshes) { q.geometry.dispose(); for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap']) if (q.material[k] && q.material[k] !== kit.wall) maps.add(q.material[k]); q.material.dispose(); } for (const t of maps) t.dispose(); renderer.debug.onShaderError = null;
+      const maps = new Set([oak, oakN, oakR, blast.normal, blast.rough, peb]); for (const q of meshes) { q.geometry.dispose(); for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap']) if (q.material[k] && q.material[k] !== kit.wall) maps.add(q.material[k]); q.material.dispose(); } for (const t of maps) t.dispose(); renderer.debug.onShaderError = null;
     },
-    apply, touch, stats, slot, scene, pt, get samples() { return need || mode === 'move' ? 0 : Math.floor(full.samples + 1e-3); }, get ready() { return ready; }, get done() { return stopped; }, get mode() { return mode; }, get scale() { return scale; }, get max() { return max; }, set max(v) { max = v; },
+    apply, touch, stats, slot, scene, pt, get samples() { return need || mode === 'move' ? 0 : Math.floor(full.samples + 1e-3); }, get ready() { return ready; }, get lit() { return shownRoom; }, get done() { return stopped; }, get mode() { return mode; }, get scale() { return scale; }, get max() { return max; }, set max(v) { max = v; },
     start() { active = true; touch(); }, stop() { active = false; clearTimeout(timer); timer = 0; say(''); }, present() { if (ready) show(); }, moved() { touch(); }, resize() { touch(); },
   };
 }
 function panorama(buffer) { const d = new HDRLoader().setDataType(THREE.FloatType).parse(buffer), t = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, THREE.FloatType); t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true; return t; }
-/** Softens the sun to a 2 degree disc and calms the sky blue, so shadows have soft edges and silver stays neutral. */
-function daylight(t) {
-  const { width: W, height: H, data: d } = t.image; let sun = 0, sx = 0, sy = 0; const lum = i => .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2];
-  for (let y = 0; y < H; y++) { const w = Math.sin((y + .5) / H * Math.PI); for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, L = lum(i); if (L > 25) { const e = (L - 3) * w; sun += e; sx += x * e; sy += y * e; const k = 3 / L; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; } } }
-  sx /= sun; sy /= sun; const R = 2 / 360 * W, px = []; let total = 0;
-  for (let y = 0; y < H; y++) { const w = Math.sin((y + .5) / H * Math.PI); for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, L = lum(i), up = y < H * .52, m = up ? .85 : .5, g = up ? 2.1 : 1.5; for (let k = 0; k < 3; k++) d[i + k] = (d[i + k] * (1 - m) + L * m) * g; const r = Math.hypot((x - sx) * w, y - sy); if (r < R) { const k = Math.min(1, (R - r) / 1.5); px.push([i, k]); total += k * w; } } }
-  const e = sun / total * .8; for (const [i, k] of px) { d[i] += e * k * 1.03; d[i + 1] += e * k; d[i + 2] += e * k * .93; } t.needsUpdate = true; return t;
-}

@@ -1,11 +1,11 @@
-// Captures real Field frames while things move and compares them with the finished image at the same camera.
+// Captures real frames of Realistic mode while things move and compares them with the finished image at the same camera.
 // node scripts/motion.mjs [out dir] [cases] [moves] [passes for the reference] [dist folder]
 import { launch } from './browser.mjs'; import { serve } from './serve.mjs'; import fs from 'node:fs'; import path from 'node:path';
 export const CASES = { lavender: { bezel: 'lavender' }, black: { bezel: 'black' }, translucent: { bezel: 't-orange', keyboard: 'clear', cards: ['t-green', 't-pink', 't-orange', 't-purple'] }, graphite: { bezel: 'orange', top: 'graphite', deck: 'graphite', bottom: 'graphite', keyboard: 'grayorange' } };
 export const MOVES = ['slow', 'fast', 'zoom', 'lid', 'start'];
 /** Runs inside the page. Returns errors (RMSE on 0 to 255) and, if asked, the frames as PNG data. */
 export async function record({ move, passes, keep }) {
-  const S = __app.scene, F = __app.field, c = document.querySelector('#c'), raf = () => new Promise(requestAnimationFrame), shots = [], wait = ms => new Promise(r => setTimeout(r, ms));
+  const S = __app.scene, F = __app.real, c = document.querySelector('#c'), raf = () => new Promise(requestAnimationFrame), shots = [], wait = ms => new Promise(r => setTimeout(r, ms));
   const grab = name => { S.draw(); const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; const g = d.getContext('2d'); g.drawImage(c, 0, 0); return { name, d, get px() { return g.getImageData(0, 0, d.width, d.height).data; } }; };
   const next = async n => { const last = F.stats.moves.at(-1)?.[0]; let t = performance.now(); while (performance.now() - t < 1500) { const m = F.stats.moves; let k = 0; for (let i = m.length - 1; i >= 0 && m[i][0] > (last ?? 0); i--) k++; if (k >= n) return; await wait(2); } };
   let t0 = performance.now(); const frames = move === 'start' ? 0 : 1, step = { slow: .003, fast: .02, start: .006 }[move] || 0; let k = 0, taken = 0, prev = F.stats.moves.at(-1)?.[0];
@@ -19,7 +19,7 @@ export async function record({ move, passes, keep }) {
 }
 /** Runs inside the page. Orbits from the front past the edge-on lid to its back, one .045 rad step per traced frame, and looks for grain drawn out along x on the lid. */
 export async function streaks({ offset, passes }) {
-  const S = __app.scene, F = __app.field, c = document.querySelector('#c'), raf = () => new Promise(requestAnimationFrame), wait = ms => new Promise(r => setTimeout(r, ms)), at = () => F.stats.moves.at(-1)?.[0];
+  const S = __app.scene, F = __app.real, c = document.querySelector('#c'), raf = () => new Promise(requestAnimationFrame), wait = ms => new Promise(r => setTimeout(r, ms)), at = () => F.stats.moves.at(-1)?.[0];
   const grab = () => { S.draw(); const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; const g = d.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0); return g.getImageData(0, 0, d.width, d.height).data; };
   __app.view('front', true); await wait(400); S.orbit(.95 + offset, 0); await wait(1500); let last = at(); S.orbit(.045, 0);
   for (let k = 1; k < 16;) { if (at() !== last) { last = at(); S.orbit(.045, 0); k++; } await raf(); } while (at() === last) await raf();
@@ -32,7 +32,7 @@ export async function streaks({ offset, passes }) {
 if (process.argv[1].endsWith('motion.mjs')) {
   const [out = 'shots/motion', cs = Object.keys(CASES).join(), ms = MOVES.join(), passes = '120', dist] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true }); const sv = await serve(0, dist), b = await launch();
   for (const n of cs.split(',')) for (const move of ms.split(',')) {
-    const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); p.setDefaultTimeout(150000); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => m.type() === 'error' && console.log(m.text().slice(0, 1500))); await p.goto(sv.url + '#light=field'); await p.waitForFunction(() => __app.field?.ready); await p.evaluate(s => __app.set(s), CASES[n]); await p.waitForTimeout(1200);
+    const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); p.setDefaultTimeout(150000); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => m.type() === 'error' && console.log(m.text().slice(0, 1500))); await p.goto(sv.url + '#real=1'); await p.waitForFunction(() => __app.real?.ready); await p.evaluate(s => __app.set(s), CASES[n]); await p.waitForTimeout(1200);
     const r = await p.evaluate(record, { move, passes: +passes, keep: true }); for (const [name, u] of r.shots) fs.writeFileSync(path.join(out, `${n}_${move}_${name.replace('+', '')}.png`), Buffer.from(u.split(',')[1], 'base64')); console.log(n, move, `${r.fps.toFixed(1)} fps, scale ${r.scale.toFixed(2)}, error end/+100/200/350/500/800/1200/2000/3500 ms:`, r.errors.join(' ')); await p.close();
   }
   await b.close(); sv.close();

@@ -15,8 +15,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 canvas:focus-visible{outline-offset:-3px}
 #load{position:absolute;inset:auto 0 50%;text-align:center;margin:0;color:var(--mute)}
-#status{position:absolute;left:20px;top:16px;margin:0;font-size:13px;color:#fff;text-shadow:0 0 6px #000a,0 0 2px #0008;pointer-events:none}
+#status{position:absolute;left:20px;bottom:76px;margin:0;font-size:13px;color:#fff;text-shadow:0 0 6px #000a,0 0 2px #0008;pointer-events:none}
 #status:empty{display:none}
+#note{position:absolute;left:50%;top:16px;translate:-50% 0;z-index:1;width:min(560px,100% - 40px);display:flex;align-items:center;gap:8px;padding:10px 10px 10px 16px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:13px}
+#note p{flex:1;margin:0}
+#note button{white-space:nowrap;font-size:13px}
 #tools{position:absolute;left:20px;right:20px;bottom:20px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:none}
 .seg{display:flex;gap:2px;padding:2px;background:#fff;border:1px solid var(--line);border-radius:6px;pointer-events:auto}
 .seg button{border:0;background:none;color:var(--mute);padding:0 10px;min-height:34px;border-radius:4px;white-space:nowrap}
@@ -58,16 +61,18 @@ footer{font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding
 #msg{position:absolute;left:24px;right:24px;bottom:calc(100% + 8px);display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 12px;border-radius:4px;background:var(--ink);color:#fff;font-size:13px}
 #msg:empty{display:none}
 #msg button{min-height:24px;margin:-4px 0;padding:0 4px;border:0;background:none;color:#fff;font-weight:600;text-decoration:underline;text-underline-offset:3px}
-@media(max-width:1340px){.seg button{padding:0 8px;font-size:13px}.flip button{gap:5px;padding:0 6px}}
-@media(max-width:1140px){aside{padding:24px 18px 0}main{grid-template-columns:minmax(0,1fr) 340px}#acts{margin:auto -18px 0;padding:12px 18px}#msg{left:18px;right:18px}}
+@media(max-width:1340px){.seg button{padding:0 8px;font-size:13px}.flip button{gap:5px;padding:0 6px}#tools{left:12px;right:12px}main{grid-template-columns:minmax(0,1fr) 340px}}
+@media(max-width:1140px){aside{padding:24px 18px 0}#acts{margin:auto -18px 0;padding:12px 18px}#msg{left:18px;right:18px}}
 /* one column: the picture stays in sight, the colors start right below it */
 @media(max-width:860px) and (min-height:501px),(max-width:560px){
  main{display:block;height:auto}
  #stage{display:contents}
  #view{position:sticky;top:0;z-index:2;height:42svh;min-height:240px;background:#f3f3f1;border-bottom:1px solid var(--line)}
+ #status{left:12px;bottom:8px}
  #tools{position:static;background:#fff;padding:12px 16px 0;gap:8px;pointer-events:auto}
  .seg{flex:1 1 100%;min-width:0}.seg button{flex:1;padding:0 4px;font-size:14px}
- .flip{flex-wrap:wrap}.flip button{flex:1 1 40%;justify-content:flex-start;gap:8px;padding:0 10px}
+ .flip{flex-wrap:wrap}.flip button{flex:1 1 40%;justify-content:flex-start;gap:8px;padding:0 10px}.flip button:only-child{justify-content:center;padding:0 6px}
+ #note{top:10px;width:calc(100% - 20px);flex-wrap:wrap;justify-content:flex-end}#note p{flex:1 1 100%}
  aside{border:0;overflow:visible;padding:16px 16px 0}
  #acts{margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:3}#msg{left:16px;right:16px}
  button,fieldset{scroll-margin:44svh 0 80px}
@@ -75,16 +80,16 @@ footer{font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding
 /* a phone on its side: two columns, because one column would leave no room for the options */
 @media(max-width:860px) and (max-height:500px) and (min-width:561px){
  main{grid-template-columns:minmax(0,1fr) 316px}
- #tools{left:12px;right:12px;bottom:10px}#tools .seg:first-child{flex:none}
+ #tools{left:12px;right:12px;bottom:10px}#tools .seg:nth-child(-n+2){flex:none}
  aside{padding:14px 14px 0;padding-right:max(14px,env(safe-area-inset-right))}#acts{margin:auto -14px 0;padding:8px 14px}#msg{left:14px;right:14px}#models{margin-bottom:14px}
 }
 @media(max-width:860px){
  #more{display:block;pointer-events:auto;border-radius:6px;white-space:nowrap}
  #more[aria-expanded=true]{border-color:var(--ink)}
- .seg:first-child{flex:1 1 0}
- #tools:not(.open) .seg:not(:first-child){display:none}
+ .seg:nth-child(-n+2){flex:1 1 0}
+ #tools:not(.open) .seg:nth-child(n+4){display:none}
 }
 @media(pointer:coarse){
  button,#acts>button,#models button,.slots button{min-height:44px}.seg button{min-height:42px}.sw button{width:44px;height:44px}#msg button{min-height:40px;margin:-10px 0}
 }
-@media(max-width:360px){.seg button{font-size:13px;padding:0 2px}#more{padding:0 8px;font-size:13px}#models button{font-size:13px}}
+@media(max-width:360px){.seg button{font-size:13px;padding:0 2px}#more{padding:0 12px;font-size:13px}#more span{display:none}.flip button{gap:5px}#models button{font-size:13px}}

@@ -6,7 +6,7 @@
 - three.js: MIT license.
 - Inter and Open Sans: SIL Open Font License 1.1. These fonts come from Fontsource.
 - three-gpu-pathtracer and three-mesh-bvh: MIT license, Garrett Johnson.
-- Field environment: Dreifaltigkeitsberg HDRI by Andreas Mischok, CC0, from Poly Haven.
-- Field table: Wood Planks by Amal Kumar, CC0, from Poly Haven.
+- Realistic room: Brown Photostudio 02 HDRI by Sergej Majboroda, CC0, from Poly Haven. This project blurs the background and relights the room for the night version.
+- Realistic desk: Oak Veneer 01 by Jenelle van Heerden, CC0, from Poly Haven. This project adjusts the color.
 - The Studio and Night lights, surface maps and screen image are generated in code.
 - Reference photos were used to estimate colors. The website does not include these photos.
