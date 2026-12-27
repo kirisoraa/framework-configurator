@@ -59,10 +59,19 @@ vec2 at=(vec2(near)+.5)/vec2(S);vec4 v=invP*vec4(at*2.-1.,0.,1.);v.xyz*=-best/v.
 if(fresh>.5||q.w<=0.||any(lessThan(huv,vec2(0.)))||any(greaterThan(huv,vec2(1.)))){o=vec4(hard(now),1.);return;}
 vec3 h=rest>.5?soft(texelFetch(hc,px,0).rgb):clamp(soft(max(sharp(hc,huv,vec2(S)),0.)),lo,hi);float speed=length((huv-vUv)*vec2(S));o=vec4(hard(mix(h,now,max(keep,.24*smoothstep(6.,40.,speed))*sure)),1.); /* fast movement: rely on the light history, or grain is drawn out into streaks */}`);
 /** Turns the finished or partly finished still image back into history, so the next movement starts clean. */
-export const seed = () => raw({ still: u(null), hl: u(null), hc: u(null), ga: u(null), gc: u(null), count: u(0) }, `precision highp float;in vec2 vUv;layout(location=0) out vec4 o;layout(location=1) out vec4 oc;uniform sampler2D still,hl,hc,ga,gc;uniform float count;${share}
+export const seed = () => raw({ still: u(null), hl: u(null), hc: u(null), ga: u(null), gb: u(null), gc: u(null), count: u(0), lens: u(new THREE.Vector3()) }, `precision highp float;in vec2 vUv;layout(location=0) out vec4 o;layout(location=1) out vec4 oc;uniform sampler2D still,hl,hc,ga,gb,gc;uniform float count;uniform vec3 lens;${share}
 void main(){ivec2 p=ivec2(gl_FragCoord.xy),S=textureSize(hl,0)-1;vec4 h=texelFetch(hl,p,0),e=texelFetch(gc,p,0);vec3 s=textureLod(still,vUv,0.).rgb;oc=vec4(mix(texelFetch(hc,p,0).rgb,s,share(count,held(hl,p))),1.);o=h;if(h.a<=0.)return;
 for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)if(abs(texelFetch(gc,clamp(p+ivec2(x,y),ivec2(0),S),0).a-e.a)>.5)return;
-o=vec4(mix(h.rgb,min(max(s-e.rgb,0.)/texelFetch(ga,p,0).rgb,vec3(40.)),share(count,h.a)),min(32.,h.a+count));}`);
-export const present = () => raw({ hl: u(null), hc: u(null), still: u(null), count: u(0), exposure: u(EXPOSURE) }, `precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D hl,hc,still;uniform float count,exposure;${share}
+float d=texelFetch(gb,p,0).w,blur=lens.x*abs(1./lens.y-1./max(d,1.))*lens.z,k=1.-smoothstep(.5,1.5,blur); /* out of focus: the surface color cannot be divided out, so keep the light from before */
+o=vec4(mix(h.rgb,min(max(s-e.rgb,0.)/texelFetch(ga,p,0).rgb,vec3(40.)),share(count,h.a)*k),min(32.,h.a+count*k));}`);
+/** Light of the finished picture at this moment: the moving image, the still one or a mix. */
+export const compose = () => raw({ hl: u(null), hc: u(null), still: u(null), count: u(0) }, `precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D hl,hc,still;uniform float count;${share}
+void main(){ivec2 S=textureSize(hc,0),p=clamp(ivec2(vUv*vec2(S)),ivec2(0),S-1);vec3 c=texelFetch(hc,p,0).rgb;if(count>.5)c=mix(c,textureLod(still,vUv,0.).rgb,share(count,held(hl,p)));o=vec4(max(c,0.),1.);}`);
+/** Average of a block of pixels. step: size of the block divided by four, in texture coordinates. */
+export const shrink = () => raw({ map: u(null), dir: u(new THREE.Vector2()) }, `precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D map;uniform vec2 dir;
+void main(){vec3 s=vec3(0.);for(int y=0;y<4;y++)for(int x=0;x<4;x++)s+=textureLod(map,vUv+(vec2(x,y)-1.5)*dir,0.).rgb;o=vec4(s/16.,1.);}`);
+/** What a camera adds: a little light scattered in the lens, slightly darker corners, tone mapping. The last term hides steps in smooth gradients. */
+export const present = () => raw({ map: u(null), near: u(null), far: u(null), glare: u(new THREE.Vector2(.03, .018)), corner: u(.1), exposure: u(EXPOSURE) }, `precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D map,near,far;uniform vec2 glare;uniform float exposure,corner;
 vec3 neutral(vec3 c){float x=min(c.r,min(c.g,c.b)),off=x<.08?x-6.25*x*x:.04;c-=off;float p=max(c.r,max(c.g,c.b));if(p<.76)return c;float n=1.-.0576/(p+.24-.76);c*=n/p;return mix(vec3(n),c,1./(.15*(p-n)+1.));}
-void main(){ivec2 S=textureSize(hc,0),p=clamp(ivec2(vUv*vec2(S)),ivec2(0),S-1);vec3 c=texelFetch(hc,p,0).rgb;if(count>.5)c=mix(c,textureLod(still,vUv,0.).rgb,share(count,held(hl,p)));c=max(neutral(c*exposure),0.);o=vec4(mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)),1.);}`);
+void main(){vec3 c=textureLod(map,vUv,0.).rgb*(1.-glare.x-glare.y)+textureLod(near,vUv,0.).rgb*glare.x+textureLod(far,vUv,0.).rgb*glare.y;vec2 r=vUv*2.-1.;c*=1.-corner*.5*dot(r,r);c=max(neutral(c*exposure),0.);
+o=vec4(mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c))+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.,1.);}`);

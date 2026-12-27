@@ -1,11 +1,12 @@
 // Fits the path tracer's shader to this scene: the same picture for less work. The library supports lights, fog, sheen,
 // thin films and any texture layout; this scene has one panorama and simple materials, so what it never uses is left out.
 import * as THREE from 'three';
+import { RAND } from './noise.js';
 const W = 2048, SHIFT = 11; // every data texture is this wide, so finding a texel needs no division
 const KEEP = [0, 1, 2, 3, 4, 5, 11, 12, 13, 14]; // texels of the library's material record that matter here
 
 const FETCH = /* glsl */`
-uniform sampler2D mats; uniform uvec4 solid;
+uniform sampler2D mats; uniform uvec4 solid; uniform float paired; uniform vec2 lens;
 ivec2 cell( uint i ) { return ivec2( i & ${W - 1}u, i >> ${SHIFT}u ); }
 bool isSolid( uint m ) { return m < 128u && ( solid[ m >> 5u ] >> ( m & 31u ) & 1u ) == 1u; }
 `;
@@ -125,7 +126,7 @@ export function tune(shader) {
   const patch = (a, b) => { if (!s.includes(a)) missing(); s = s.replaceAll(a, () => b); };
   const swap = (head, code) => { const i = s.indexOf(head); if (i < 0) missing(); let j = s.indexOf('{', i), depth = 0; do { if (s[j] === '{') depth++; else if (s[j] === '}') depth--; j++; } while (depth); s = s.slice(0, i) + code + s.slice(j); };
   patch('precision highp sampler2DArray;', `precision highp sampler2DArray;${FETCH}`); swap('bool _bvhIntersectFirstHit(', FIRST); swap('Material readMaterialInfo(', MATERIAL);
-  patch('uniform float filterGlossyFactor;', 'uniform float filterGlossyFactor; uniform float paired;');
+  swap('vec4 rand4( int v )', RAND); patch('pixelSeed = texture( stratifiedOffsetTexture, uv );', 'pixelSeed = texture( stratifiedOffsetTexture, uv ); pixelKey = mixed( uint( screenCoord.x ) | uint( screenCoord.y ) << 16u );');
   for (const [head, code] of Object.entries(GGX)) swap(head, code); patch('float incidentTheta = acos( wo.z );', ''); patch('ggxShadowMaskG1( incidentTheta, roughness )', 'ggxShadowMaskG1( wo.z, roughness )');
   // thin films and sheen: not on a laptop
   patch('vec3 iridescenceF = evalIridescence( 1.0, surf.iridescenceIor, dot( wi, wh ), surf.iridescenceThickness, f0Color );', ''); patch('F = mix( F, iridescenceF,  surf.iridescence );', ''); patch('color *= mix( 1.0, sheenAlbedoScaling( wo, wi, surf ), surf.sheen );', ''); patch('color += sheenColor( wo, wi, halfVector, surf ) * surf.sheen;', '');
@@ -133,12 +134,16 @@ export function tune(shader) {
   patch('color = surf.transmission * surf.color;', 'color = vec3(surf.transmission);'); patch('color *= 1.0 - surf.transmission;', '');
   // while moving, every pixel traces exactly through its centre, like the raster guide
   patch('vec2 jitteredUv = vUv + vec2( tentFilter( ruv.x ) * ssd.x, tentFilter( ruv.y ) * ssd.y );', 'vec2 jitteredUv = vUv + ( 1.0 - paired ) * vec2( tentFilter( ruv.x ) * ssd.x, tentFilter( ruv.y ) * ssd.y );');
+  // the lens. x: radius of the opening in mm, y: distance in focus. The moving image stays sharp everywhere
+  if (!/ray\.direction = normalize\( ray\.direction \);\s+return ray;/.test(s)) missing(); s = s.replace(/ray\.direction = normalize\( ray\.direction \);\s+return ray;/, () => `ray.direction = normalize( ray.direction );
+  if ( paired < 0.5 && lens.x > 0.0 ) { vec2 q = rand2( 17 ); float a = 6.2831853 * q.x; vec3 eye = cameraWorldMatrix[ 3 ].xyz, spot = eye + ray.direction * lens.y / dot( ray.direction, - cameraWorldMatrix[ 2 ].xyz ); ray.origin = eye + lens.x * sqrt( q.y ) * ( cos( a ) * cameraWorldMatrix[ 0 ].xyz + sin( a ) * cameraWorldMatrix[ 1 ].xyz ); ray.direction = normalize( spot - ray.origin ); }
+  return ray;`);
   s = s.replace(/#define SKIP_SURFACE 0\s+#define HIT_SURFACE 1/, ''); swap('int getSurfaceRecord(', ''); swap('bool attenuateHit(', SURFACE + SHADOW); swap('vec3 directLightContribution(', DIRECT);
   patch('uint materialIndex = uTexelFetch1D( materialIndexAttribute, surfaceHit.faceIndices.x ).r;', 'uint materialIndex = surfaceHit.faceIndices.w;');
   swap('if ( ! state.firstRay && ! state.transmissiveRay ) {', ''); swap('vec3 sampleBackground(', 'vec3 sampleBackground( vec3 direction, vec2 uv ) { return backgroundIntensity * sampleEquirectColor( backgroundMap, normalize( mat3( backgroundRotation ) * direction ) ); }');
   patch('gl_FragColor.a *= opacity;', 'gl_FragColor.rgb=any(isnan(gl_FragColor.rgb))||any(isinf(gl_FragColor.rgb))?vec3(0.):min(gl_FragColor.rgb,vec3(9.));\ngl_FragColor.a *= opacity;');
   shader.fragmentShader = s; Object.assign(shader.defines, { FEATURE_FOG: 0, FEATURE_DOF: 0, FEATURE_BACKGROUND_MAP: 1 });
-  const mats = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); Object.assign(shader.uniforms, { paired: { value: 0 }, mats: { value: mats }, solid: { value: new THREE.Vector4() } });
+  const mats = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); Object.assign(shader.uniforms, { paired: { value: 0 }, lens: { value: new THREE.Vector2() }, sobol: { value: null }, mats: { value: mats }, solid: { value: new THREE.Vector4() } });
 }
 
 /** Lays the scene data out for the shader above. Call after each build, before the first pass. */
